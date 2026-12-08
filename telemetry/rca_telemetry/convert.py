@@ -7,7 +7,9 @@
 Запуск:  python -m rca_telemetry.convert --data data
 """
 import argparse
+import datetime as dt
 import pathlib
+import random
 
 import duckdb
 
@@ -60,7 +62,8 @@ def convert(data_dir):
     (out / "metrics").mkdir(parents=True, exist_ok=True)
     con = duckdb.connect()
     done = []
-    for exp_dir in sorted((data / "raw").iterdir()):
+    raw = data / "raw"
+    for exp_dir in (sorted(raw.iterdir()) if raw.exists() else []):  # без raw пересборка только БД методов
         if not exp_dir.is_dir():
             continue
         exp = exp_dir.name
@@ -73,8 +76,10 @@ def convert(data_dir):
             con.execute("COPY (SELECT * FROM (%s) ORDER BY %s) TO '%s' (FORMAT PARQUET, COMPRESSION ZSTD)"
                         % (sel(src), order, dst))
         done.append(exp)
-    gt = list((data / "ground_truth").glob("*.json"))
-    if gt:
+    private = data / "private"
+    private.mkdir(parents=True, exist_ok=True)
+    gt = list((private / "ground_truth").glob("*.json"))
+    if gt and raw.exists():
         con.execute(
             """COPY (
                  SELECT experiment_id, split, root_cause_service, fault_type, affected_services,
@@ -84,16 +89,51 @@ def convert(data_dir):
                  FROM read_json('%s/*.json', format='auto', columns={'experiment_id':'VARCHAR','split':'VARCHAR','root_cause_service':'VARCHAR','fault_type':'VARCHAR','affected_services':'VARCHAR[]','fault_params':'JSON','warmup_start':'VARCHAR','fault_start':'VARCHAR','fault_end':'VARCHAR','recovery_end':'VARCHAR'})
                  ORDER BY experiment_id
                ) TO '%s' (FORMAT PARQUET)"""
-            % (TS_FMT, TS_FMT, TS_FMT, TS_FMT, data / "ground_truth", out / "experiments.parquet"))
+            % (TS_FMT, TS_FMT, TS_FMT, TS_FMT, private / "ground_truth", private / "experiments.parquet"))
     return done
+
+
+def build_method_db(data_dir, before_s=(45, 75), after_s=(20, 40)):
+    """Строит data/telemetry.duckdb для методов: только logs, metrics и windows.
+
+    Ground truth в эту БД не попадает. Окно аномалии (windows) считается здесь один раз:
+    запас случайный, но детерминирован по ID эксперимента, окно обрезано по данным.
+    """
+    data = pathlib.Path(data_dir)
+    pq, private = data / "parquet", data / "private"
+    db = data / "telemetry.duckdb"
+    for f in (db, pathlib.Path(str(db) + ".wal")):
+        if f.exists():
+            f.unlink()
+    con = duckdb.connect(str(db))
+    con.execute("CREATE TABLE logs AS SELECT * FROM read_parquet('%s/logs/*.parquet')" % pq)
+    con.execute("CREATE TABLE metrics AS SELECT * FROM read_parquet('%s/metrics/*.parquet')" % pq)
+    con.execute("CREATE TABLE windows (experiment_id VARCHAR, win_from TIMESTAMP, win_to TIMESTAMP)")
+    exps = con.execute("SELECT experiment_id, fault_start, fault_end FROM read_parquet('%s/experiments.parquet')"
+                       % private).fetchall()
+    for eid, fs, fe in exps:
+        rng = random.Random(eid)
+        lo = fs - dt.timedelta(seconds=rng.uniform(*before_s))
+        hi = fe + dt.timedelta(seconds=rng.uniform(*after_s))
+        b = con.execute("SELECT min(ts), max(ts) FROM logs WHERE experiment_id = ?", [eid]).fetchone()
+        if b[0] is not None:
+            lo, hi = max(lo, b[0]), min(hi, b[1])
+        con.execute("INSERT INTO windows VALUES (?, ?, ?)", [eid, lo, hi])
+    con.close()
+    return db
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--data", default="data")
+    ap.add_argument("--window-before", default="45,75", help="запас до аномалии, с: мин,макс")
+    ap.add_argument("--window-after", default="20,40", help="запас после аномалии, с: мин,макс")
     a = ap.parse_args()
     done = convert(a.data)
-    print("converted %d experiments: %s" % (len(done), ", ".join(done)))
+    pair = lambda x: tuple(float(v) for v in x.split(","))
+    build_method_db(a.data, pair(a.window_before), pair(a.window_after))
+    print("converted %d experiments: %s" % (len(done), ", ".join(done) or "-"))
+    print("built %s/telemetry.duckdb" % a.data)
 
 
 if __name__ == "__main__":

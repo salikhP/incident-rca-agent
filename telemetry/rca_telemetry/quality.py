@@ -16,7 +16,7 @@ def run_checks(data_dir, min_records=0):
     con = duckdb.connect()
     con.execute("CREATE VIEW logs AS SELECT * FROM read_parquet('%s/logs/*.parquet')" % root)
     con.execute("CREATE VIEW metrics AS SELECT * FROM read_parquet('%s/metrics/*.parquet')" % root)
-    con.execute("CREATE VIEW exp AS SELECT * FROM read_parquet('%s/experiments.parquet')" % root)
+    con.execute("CREATE VIEW exp AS SELECT * FROM read_parquet('%s/private/experiments.parquet')" % data_dir)
     one = lambda sql: con.execute(sql).fetchone()[0]
     checks = []
 
@@ -62,7 +62,7 @@ def run_checks(data_dir, min_records=0):
     crash = con.execute("SELECT experiment_id, root_cause_service, fault_start, fault_end FROM exp WHERE fault_type = 'crash'").fetchall()
     bad = []
     for eid, svc, fs, fe in crash:
-        n_in = con.execute("""SELECT count(*) FROM metrics WHERE experiment_id = ? AND service = ?
+        n_in = con.execute("""SELECT count(*) FROM metrics WHERE experiment_id = ? AND service = ? AND metric <> 'up'
                               AND "timestamp" > ? + INTERVAL 1 SECOND AND "timestamp" < ? """, [eid, svc, fs, fe]).fetchone()[0]
         zeros = con.execute("""SELECT count(*) FROM metrics WHERE experiment_id = ? AND service = ?
                                AND "timestamp" > ? + INTERVAL 1 SECOND AND "timestamp" < ? AND value = 0 AND metric <> 'up'""",
@@ -87,6 +87,17 @@ def run_checks(data_dir, min_records=0):
     add("docker stats: нет нулей остановленных контейнеров", zero_stats == 0, "нулевых значений: %d" % zero_stats)
     pg_logs = one("SELECT count(*) FROM logs WHERE service = 'postgres'")
     add("у postgres нет логов", pg_logs == 0, "строк: %d" % pg_logs)
+
+    up0 = con.execute("""SELECT count(*) FROM exp e JOIN metrics m ON m.experiment_id = e.experiment_id
+                         AND m.service = e.root_cause_service AND m.metric = 'up' AND m.value = 0
+                         WHERE e.fault_type = 'crash'""").fetchone()[0]
+    add("crash: у упавшего сервиса есть up=0", up0 > 0 or not crash, "строк up=0: %d" % up0)
+    import os
+    if os.path.exists("%s/telemetry.duckdb" % data_dir):
+        mdb = duckdb.connect("%s/telemetry.duckdb" % data_dir, read_only=True)
+        tabs = sorted(r[0] for r in mdb.execute("SELECT table_name FROM information_schema.tables").fetchall())
+        add("БД методов без ground truth", tabs == ["logs", "metrics", "windows"], "таблицы: %s" % tabs)
+        mdb.close()
 
     per_exp = con.execute("""SELECT experiment_id, count(*) AS n FROM logs GROUP BY 1 ORDER BY 1""").fetchall()
     return checks, {"logs": n_logs, "metrics": n_metrics, "experiments": n_exp,

@@ -8,7 +8,6 @@ GroundTruthStore   - для evaluation runner: Telemetry + get_ground_truth().
 import datetime as dt
 import json
 import pathlib
-import random
 
 import duckdb
 
@@ -31,11 +30,14 @@ def _iso(x):
 
 class Telemetry:
     def __init__(self, data_dir="data"):
-        self.root = pathlib.Path(data_dir) / "parquet"
-        self.con = duckdb.connect()
-        self.con.execute("CREATE VIEW logs AS SELECT * FROM read_parquet('%s/logs/*.parquet')" % self.root)
-        self.con.execute("CREATE VIEW metrics AS SELECT * FROM read_parquet('%s/metrics/*.parquet')" % self.root)
-        self._exp_path = self.root / "experiments.parquet"
+        """Открывает data/telemetry.duckdb только на чтение и без доступа к файловой системе.
+
+        В БД нет ground truth, а `read_parquet`, `ATTACH`, `COPY` и т.п. заблокированы,
+        поэтому методы не могут прочитать ответы даже через сырой SQL по self.con.
+        """
+        self.data = pathlib.Path(data_dir)
+        self.con = duckdb.connect(str(self.data / "telemetry.duckdb"), read_only=True,
+                                  config={"enable_external_access": False, "lock_configuration": True})
 
     # ------------------------------------------------------------------ служебное
     def _q(self, sql, params=()):
@@ -60,27 +62,16 @@ class Telemetry:
             "SELECT DISTINCT service FROM metrics WHERE experiment_id = ? ORDER BY 1", [experiment_id])]
 
     # ------------------------------------------------------------------ окно
-    def get_window(self, experiment_id, before_s=(45, 75), after_s=(20, 40), seed=0):
-        """Окно для методов: запас до аномалии 45-75 с и после 20-40 с (границы из ТЗ Мади).
+    def get_window(self, experiment_id):
+        """Окно для методов (запас до аномалии 45-75 с, после 20-40 с, случайный, но фиксированный).
 
-        Запас случайный, но детерминированный: random с seed от (experiment_id, seed), поэтому
-        повторный вызов даёт то же окно, а границы окна не выдают время начала сбоя.
-        Окно обрезается по границам собранных данных.
+        Окно считается при конвертации (convert --window-before/--window-after), точные границы сбоя
+        здесь недоступны.
         """
-        if not self._exp_path.exists():
-            raise FileNotFoundError("experiments.parquet не найден; запустите rca_telemetry.convert")
-        r = self.con.execute(
-            "SELECT fault_start, fault_end FROM read_parquet(?) WHERE experiment_id = ?",
-            [str(self._exp_path), experiment_id]).fetchone()
+        r = self.con.execute("SELECT win_from, win_to FROM windows WHERE experiment_id = ?", [experiment_id]).fetchone()
         if r is None:
             raise KeyError(experiment_id)
-        rng = random.Random("%s:%s" % (experiment_id, seed))
-        lo = r[0] - dt.timedelta(seconds=rng.uniform(*before_s))
-        hi = r[1] + dt.timedelta(seconds=rng.uniform(*after_s))
-        b = self.con.execute("SELECT min(ts), max(ts) FROM logs WHERE experiment_id = ?", [experiment_id]).fetchone()
-        if b[0] is not None:
-            lo, hi = max(lo, b[0]), min(hi, b[1])
-        return {"from": _iso(lo), "to": _iso(hi)}
+        return {"from": _iso(r[0]), "to": _iso(r[1])}
 
     # ------------------------------------------------------------------ логи
     def get_logs(self, experiment_id, service=None, t_from=None, t_to=None, level=None, event=None,
@@ -278,10 +269,10 @@ class Telemetry:
         return res
 
     def scrape_gaps(self, experiment_id, service, gap_s=3):
-        """Пропуски скрейпов дольше gap_s секунд (признак crash или недоступности)."""
+        """Интервалы дольше gap_s секунд без успешных скрейпов (up=1): сервис недоступен."""
         rows = self._q("""
             WITH t AS (SELECT DISTINCT "timestamp" AS ts FROM metrics
-                       WHERE experiment_id = ? AND service = ? AND metric = 'up'),
+                       WHERE experiment_id = ? AND service = ? AND metric = 'up' AND value = 1),
             g AS (SELECT lag(ts) OVER (ORDER BY ts) AS a, ts AS b FROM t)
             SELECT a, b, epoch(b) - epoch(a) AS gap_s FROM g WHERE epoch(b) - epoch(a) > ? ORDER BY a""",
                        [experiment_id, service, gap_s])
@@ -289,13 +280,20 @@ class Telemetry:
 
 
 class GroundTruthStore(Telemetry):
-    """Только для evaluation runner: добавляет доступ к ground truth."""
+    """Только для evaluation runner: добавляет доступ к ground truth (data/private/experiments.parquet)."""
+
+    def __init__(self, data_dir="data"):
+        super().__init__(data_dir)
+        self._gt = duckdb.connect()  # отдельное соединение: у Telemetry доступ к файлам закрыт
+        self._gt_path = str(self.data / "private" / "experiments.parquet")
 
     def get_ground_truth(self, experiment_id):
-        rows = self._q("SELECT * FROM read_parquet(?) WHERE experiment_id = ?", [str(self._exp_path), experiment_id])
+        cur = self._gt.execute("SELECT * FROM read_parquet(?) WHERE experiment_id = ?", [self._gt_path, experiment_id])
+        cols = [d[0] for d in cur.description]
+        rows = cur.fetchall()
         if not rows:
             raise KeyError(experiment_id)
-        r = self._clean(rows[0])
+        r = self._clean(dict(zip(cols, rows[0])))
         r["fault_params"] = json.loads(r["fault_params"]) if isinstance(r.get("fault_params"), str) else r.get("fault_params")
         return r
 

@@ -4,7 +4,7 @@ import sys
 import pytest
 
 from rca_telemetry import GroundTruthStore, Telemetry
-from rca_telemetry.convert import convert
+from rca_telemetry.convert import build_method_db, convert
 from rca_telemetry.quality import run_checks
 
 ROOT = __file__.rsplit("/tests/", 1)[0]
@@ -15,6 +15,7 @@ def data(tmp_path_factory):
     d = str(tmp_path_factory.mktemp("data"))
     subprocess.run([sys.executable, ROOT + "/tools/mock_data.py", "--out", d], check=True, capture_output=True)
     convert(d)
+    build_method_db(d)
     return d
 
 
@@ -83,14 +84,40 @@ def test_metric_evidence_needs_labels(data):
     assert not t.check_metric_evidence("EXP-001", "gateway", "http_requests_total", m["timestamp"], labels={"status": "999"})["exists"]
 
 
-def test_window_random_but_stable_and_within_limits(data):
+def test_window_is_precomputed_and_stable(data):
     t = Telemetry(data)
-    g = GroundTruthStore(data)
     assert t.get_window("EXP-001") == t.get_window("EXP-001")
-    # на длинном эксперименте запас попадает в заданные диапазоны
-    w = t.get_window("EXP-001", before_s=(5, 8), after_s=(2, 3))
-    gt = g.get_ground_truth("EXP-001")
+    gt = GroundTruthStore(data).get_ground_truth("EXP-001")
+    w = t.get_window("EXP-001")
+    assert w["from"] <= gt["fault_start"] and w["to"] >= gt["fault_end"]
+
+
+def test_window_padding_ranges(tmp_path):
     import datetime as dt
+    d = str(tmp_path)
+    subprocess.run([sys.executable, ROOT + "/tools/mock_data.py", "--out", d, "--warmup", "100", "--recovery", "100"],
+                   check=True, capture_output=True)
+    convert(d)
+    build_method_db(d)
     f = lambda x: dt.datetime.strptime(x, "%Y-%m-%dT%H:%M:%S.%fZ")
-    assert 5 <= (f(gt["fault_start"]) - f(w["from"])).total_seconds() <= 8
-    assert 2 <= (f(w["to"]) - f(gt["fault_end"])).total_seconds() <= 3
+    gt, w = GroundTruthStore(d).get_ground_truth("EXP-001"), Telemetry(d).get_window("EXP-001")
+    assert 45 <= (f(gt["fault_start"]) - f(w["from"])).total_seconds() <= 75
+    assert 20 <= (f(w["to"]) - f(gt["fault_end"])).total_seconds() <= 40
+
+
+def test_methods_cannot_read_ground_truth_via_sql(data):
+    t = Telemetry(data)
+    with pytest.raises(Exception):
+        t.con.execute("SELECT * FROM read_parquet('%s/private/experiments.parquet')" % data)
+    with pytest.raises(Exception):
+        t.con.execute("SELECT * FROM experiments")
+    with pytest.raises(Exception):
+        t.con.execute("SET enable_external_access = true")
+
+
+def test_up_zero_when_crashed(data):
+    t = Telemetry(data)
+    ups = t.get_metrics("EXP-003", "payments", "up", limit=500)
+    assert {u["value"] for u in ups} == {0.0, 1.0}
+    assert t.get_metrics("EXP-003", "gateway", "up", limit=500) and \
+        {u["value"] for u in t.get_metrics("EXP-003", "gateway", "up", limit=500)} == {1.0}

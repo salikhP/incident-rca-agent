@@ -6,7 +6,7 @@
 Выход:
   <out>/raw/<EXP>/logs.jsonl       строки логов + experiment_id + record_id
   <out>/raw/<EXP>/metrics.jsonl    метрики в длинном формате
-  <out>/ground_truth/<EXP>.json    фактические времена и ответ (только для evaluation)
+  <out>/private/ground_truth/<EXP>.json  фактические времена и ответ (только для evaluation)
 
 Запуск:  python tools/mock_data.py --out data --rps 5
 """
@@ -243,7 +243,8 @@ class Experiment:
                 ts = self.t0 + i + rng.uniform(0, 0.03)
                 if self.crashed(svc, ts):
                     was_crashed = True
-                    # пропуск: ни метрик, ни нулей (collector видит ошибку скрейпа)
+                    # скрейп не удался: метрик сервиса нет (пропуск, не нули), есть только up=0
+                    add(ts, svc, "up", None, 0)
                     continue
                 if was_crashed:  # процесс перезапущен: счётчики с нуля
                     http_c.clear(); up_c.clear(); db_c.clear(); hist.clear()
@@ -327,7 +328,7 @@ def main():
     ap.add_argument("--seed", type=int, default=42)
     a = ap.parse_args()
     out = pathlib.Path(a.out)
-    (out / "ground_truth").mkdir(parents=True, exist_ok=True)
+    (out / "private" / "ground_truth").mkdir(parents=True, exist_ok=True)
     base = dt.datetime(2026, 12, 7, 10, 0, 0, tzinfo=dt.timezone.utc).timestamp()
     for i, sc in enumerate(SCENARIOS):
         e = Experiment(sc, base + i * 600, a.rps, a.warmup, a.fault, a.recovery, a.seed + i)
@@ -339,7 +340,7 @@ def main():
         with open(d / "metrics.jsonl", "w") as f:
             for r in rows:
                 f.write(json.dumps(r) + "\n")
-        (out / "ground_truth" / (sc["id"] + ".json")).write_text(
+        (out / "private" / "ground_truth" / (sc["id"] + ".json")).write_text(
             json.dumps(e.ground_truth(), indent=2, ensure_ascii=False))
         print("%s %-20s logs=%d metrics=%d" % (sc["id"], sc["type"], sum(len(v) for v in e.logs.values()), len(rows)))
 

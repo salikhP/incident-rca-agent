@@ -4,7 +4,9 @@
 - `incident_id` = `experiment_id` (например `EXP-001`), везде одно имя.
 - Время: UTC, RFC 3339 с миллисекундами (`2026-12-07T10:15:30.123Z`).
 - Имена полей: snake_case. Сервисы: `gateway`, `orders`, `inventory`, `payments`.
-- Хранение: `data/parquet/logs/EXP-001.parquet`, `data/parquet/metrics/EXP-001.parquet` (по файлу на эксперимент) и `data/parquet/experiments.parquet`. Доступ через DuckDB.
+- Хранение (Parquet, по файлу на эксперимент): `data/parquet/logs/EXP-001.parquet`, `data/parquet/metrics/EXP-001.parquet`.
+- Ответы лежат отдельно: `data/private/experiments.parquet` и `data/private/ground_truth/*.json`. Методы к ним доступа не имеют.
+- Для методов `convert` строит `data/telemetry.duckdb` (таблицы `logs`, `metrics`, `windows`, без ground truth). `Telemetry` открывает её только на чтение с отключённым доступом к файлам и заблокированной конфигурацией, так что даже сырой SQL не прочитает ответы.
 - Сырые данные collector: `data/raw/{experiment_id}/logs.jsonl`, `metrics.jsonl`.
 
 ## Таблица `logs`
@@ -49,7 +51,7 @@
 | value | double | |
 
 Правила:
-- При crash строк по сервису нет вообще (пропуск, не 0). Дополнительно пишется метрика `up` = 0/1.
+- При crash метрик сервиса нет вообще (пропуск, не 0). Единственное исключение — `up`: 1 при успешном скрейпе и 0 при неудачном. Строки `up=0` пишутся каждый неудавшийся скрейп.
 - Счётчики кумулятивные. После рестарта контейнера падают в 0, `get_rate` это учитывает.
 - Гистограммы: `*_bucket` (лейбл `le`), `*_sum`, `*_count`.
 - Метрики контейнеров (docker stats): `container_cpu_percent`, `container_memory_bytes` для 5 контейнеров.
@@ -63,14 +65,14 @@
 Время на входе: ISO-строка или datetime, на выходе ISO-строки.
 
 - `list_experiments()`, `services(experiment_id)`, `list_metrics(experiment_id, service=None)`
-- `get_window(experiment_id)` -> `{"from","to"}`: запас до аномалии случайный 45-75 с, после 20-40 с (детерминированный по ID эксперимента, окно обрезается по данным)
+- `get_window(experiment_id)` -> `{"from","to"}`: окно считается при конвертации (`convert --window-before 45,75 --window-after 20,40`): запас случайный, детерминированный по ID, обрезан по данным; точные границы сбоя методам недоступны
 - `get_logs(experiment_id, service, t_from, t_to, level, event, request_id, contains, outcome, min_status, limit=200)`
 - `count_logs(experiment_id, service, t_from, t_to, group_by)`: сводка перед чтением строк
 - `get_metrics(experiment_id, service, metric, labels, t_from, t_to, limit=1000)`
 - `get_rate(experiment_id, service, metric, labels, t_from, t_to)`: скорость счётчика, учитывает рестарты
 - `get_quantile(experiment_id, service, metric, q, labels, t_from, t_to, step_s)`: квантиль из гистограммы
 - `metric_summary(...)`: min/avg/max/last для gauge (CPU, память, пул)
-- `scrape_gaps(experiment_id, service, gap_s)`: пропуски скрейпов (признак crash)
+- `scrape_gaps(experiment_id, service, gap_s)`: интервалы без успешных скрейпов (up=1), признак недоступности
 - `check_metric_evidence(experiment_id, service, metric, timestamp, labels, value)`: цитата по метрике (service, metric, labels, timestamp)
 - `record_exists(record_id)`, `get_record(record_id)`, `check_quote(record_id, service, quote, t_from, t_to)`: проверка цитат
 - Только `GroundTruthStore`: `get_ground_truth(experiment_id)`, `all_ground_truth()`
@@ -90,5 +92,5 @@
 `db_queries_total` (op, outcome), `db_query_duration_seconds_*` (op), `db_pool_acquired_conns`, `db_pool_idle_conns`,
 `db_pool_max_conns`, `db_pool_acquire_wait_seconds_total`, `go_goroutines`, `process_cpu_seconds_total`,
 `process_resident_memory_bytes`. У gateway нет `db_*` (нет своей БД).
-Добавляет collector: `up` (1/0 за скрейп), `container_cpu_percent`, `container_memory_bytes` (docker stats, 5 контейнеров).
+Добавляет collector: `up` (1 успешный скрейп, 0 неудачный), `container_cpu_percent`, `container_memory_bytes` (docker stats, 5 контейнеров).
 Точный список подтверждает Алижан после пилота; актуальный список по данным: `Telemetry.list_metrics(experiment_id)`.

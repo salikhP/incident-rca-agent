@@ -1,0 +1,17 @@
+{
+  "experiment_id": "EXP-007",
+  "split": "single",
+  "root_cause_service": "inventory",
+  "fault_type": "db_slow",
+  "affected_services": [
+    "orders",
+    "gateway"
+  ],
+  "fault_params": {
+    "latency_ms": 800
+  },
+  "warmup_start": "2026-12-07T11:00:00.000Z",
+  "fault_start": "2026-12-07T11:00:20.000Z",
+  "fault_end": "2026-12-07T11:00:50.000Z",
+  "recovery_end": "2026-12-07T11:01:00.000Z"
+}

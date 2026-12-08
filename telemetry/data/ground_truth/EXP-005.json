@@ -1,0 +1,16 @@
+{
+  "experiment_id": "EXP-005",
+  "split": "single",
+  "root_cause_service": "orders",
+  "fault_type": "cpu_hog",
+  "affected_services": [
+    "gateway"
+  ],
+  "fault_params": {
+    "cores": 1
+  },
+  "warmup_start": "2026-12-07T10:40:00.000Z",
+  "fault_start": "2026-12-07T10:40:20.000Z",
+  "fault_end": "2026-12-07T10:40:50.000Z",
+  "recovery_end": "2026-12-07T10:41:00.000Z"
+}

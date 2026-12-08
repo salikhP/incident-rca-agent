@@ -1,0 +1,15 @@
+{
+  "experiment_id": "EXP-003",
+  "split": "single",
+  "root_cause_service": "payments",
+  "fault_type": "crash",
+  "affected_services": [
+    "orders",
+    "gateway"
+  ],
+  "fault_params": {},
+  "warmup_start": "2026-12-07T10:20:00.000Z",
+  "fault_start": "2026-12-07T10:20:20.000Z",
+  "fault_end": "2026-12-07T10:20:50.000Z",
+  "recovery_end": "2026-12-07T10:21:00.000Z"
+}

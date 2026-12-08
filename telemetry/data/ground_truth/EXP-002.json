@@ -1,0 +1,16 @@
+{
+  "experiment_id": "EXP-002",
+  "split": "single",
+  "root_cause_service": "orders",
+  "fault_type": "db_pool_exhaustion",
+  "affected_services": [
+    "gateway"
+  ],
+  "fault_params": {
+    "held_conns": 9
+  },
+  "warmup_start": "2026-12-07T10:10:00.000Z",
+  "fault_start": "2026-12-07T10:10:20.000Z",
+  "fault_end": "2026-12-07T10:10:50.000Z",
+  "recovery_end": "2026-12-07T10:11:00.000Z"
+}

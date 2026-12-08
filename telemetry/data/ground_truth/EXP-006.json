@@ -1,0 +1,17 @@
+{
+  "experiment_id": "EXP-006",
+  "split": "cascade",
+  "root_cause_service": "payments",
+  "fault_type": "memory_leak",
+  "affected_services": [
+    "orders",
+    "gateway"
+  ],
+  "fault_params": {
+    "rate_mb_per_s": 3
+  },
+  "warmup_start": "2026-12-07T10:50:00.000Z",
+  "fault_start": "2026-12-07T10:50:20.000Z",
+  "fault_end": "2026-12-07T10:50:50.000Z",
+  "recovery_end": "2026-12-07T10:51:00.000Z"
+}

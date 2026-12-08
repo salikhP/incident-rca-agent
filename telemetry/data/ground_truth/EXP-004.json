@@ -1,0 +1,18 @@
+{
+  "experiment_id": "EXP-004",
+  "split": "single",
+  "root_cause_service": "inventory",
+  "fault_type": "error_rate",
+  "affected_services": [
+    "orders",
+    "gateway"
+  ],
+  "fault_params": {
+    "rate": 0.6,
+    "status": 500
+  },
+  "warmup_start": "2026-12-07T10:30:00.000Z",
+  "fault_start": "2026-12-07T10:30:20.000Z",
+  "fault_end": "2026-12-07T10:30:50.000Z",
+  "recovery_end": "2026-12-07T10:31:00.000Z"
+}

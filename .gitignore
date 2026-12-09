@@ -4,3 +4,4 @@ __pycache__/
 telemetry/data/raw/
 telemetry/data/telemetry.duckdb
 telemetry/data_real/
+telemetry/collector/collector

@@ -81,10 +81,11 @@ def run_checks(data_dir, min_records=0):
 
     import json as _json
     bad_labels = [l for (l,) in con.execute("SELECT DISTINCT labels FROM metrics").fetchall()
-                  if l != _json.dumps(_json.loads(l), sort_keys=True)]
+                  if l != _json.dumps(_json.loads(l), sort_keys=True, separators=(",", ":"))]
     add("labels: JSON с отсортированными ключами", not bad_labels, "неканоничных: %d %s" % (len(bad_labels), bad_labels[:2]))
-    zero_stats = one("SELECT count(*) FROM metrics WHERE metric IN ('container_cpu_percent','container_memory_bytes') AND value = 0")
-    add("docker stats: нет нулей остановленных контейнеров", zero_stats == 0, "нулевых значений: %d" % zero_stats)
+    zero_stats = one("SELECT count(*) FROM metrics WHERE metric = 'container_memory_bytes' AND value = 0")
+    add("docker stats: нет нулей остановленных контейнеров", zero_stats == 0,
+        "строк с нулевой памятью: %d (нулевой CPU у простаивающего контейнера допустим)" % zero_stats)
     pg_logs = one("SELECT count(*) FROM logs WHERE service = 'postgres'")
     add("у postgres нет логов", pg_logs == 0, "строк: %d" % pg_logs)
 

@@ -47,14 +47,14 @@
 | timestamp | timestamp | время скрейпа, ставит collector |
 | service | string | 4 сервиса и `postgres` (только CPU и память контейнера) |
 | metric | string | например `http_requests_total`, `http_request_duration_seconds_bucket`, `container_cpu_percent` |
-| labels | string (JSON) | например `{"route":"/api/orders","status":"504"}`; у bucket есть `le` |
+| labels | string (JSON) | компактный JSON с отсортированными ключами, например `{"route":"/api/orders","status":"504"}`; у bucket есть `le`; без лейблов `{}` |
 | value | double | |
 
 Правила:
 - При crash метрик сервиса нет вообще (пропуск, не 0). Единственное исключение — `up`: 1 при успешном скрейпе и 0 при неудачном. Строки `up=0` пишутся каждый неудавшийся скрейп.
 - Счётчики кумулятивные. После рестарта контейнера падают в 0, `get_rate` это учитывает.
 - Гистограммы: `*_bucket` (лейбл `le`), `*_sum`, `*_count`.
-- Метрики контейнеров (docker stats): `container_cpu_percent`, `container_memory_bytes` для 5 контейнеров.
+- Метрики контейнеров (docker stats): `container_cpu_percent`, `container_memory_bytes` для 5 контейнеров. Частота ~1 замер в 2,4 с (сам `docker stats --no-stream` занимает ~2 с). Остановленный контейнер даёт пропуск, не ноль. Нулевой CPU у простаивающего контейнера допустим.
 
 ## Таблица `experiments` (только evaluation runner)
 `experiment_id, split, root_cause_service, fault_type, affected_services, warmup_start, fault_start, fault_end, recovery_end, fault_params, evidence_records`.
@@ -94,4 +94,4 @@
 `db_pool_max_conns`, `db_pool_acquire_wait_seconds_total`, `go_goroutines`, `process_cpu_seconds_total`,
 `process_resident_memory_bytes`. У gateway нет `db_*` (нет своей БД).
 Добавляет collector: `up` (1 успешный скрейп, 0 неудачный), `container_cpu_percent`, `container_memory_bytes` (docker stats, 5 контейнеров).
-Точный список подтверждает Алижан после пилота; актуальный список по данным: `Telemetry.list_metrics(experiment_id)`.
+Collector по умолчанию сохраняет из `/metrics` только эти метрики (флаг `--metrics-filter`), остальное (`go_memstats_*`, `go_gc_*` и т.п.) отбрасывается. Точный список подтверждает Алижан после пилота; актуальный список по данным: `Telemetry.list_metrics(experiment_id)`.

@@ -1,0 +1,32 @@
+# Мок-стенд для проверки collector (НЕ стенд Алижана). Порты 18080-18083, чтобы не конфликтовать с настоящим.
+name: rcamock
+x-svc: &svc
+  build: .
+  image: rcamock-service
+  restart: "no"
+services:
+  gateway:
+    <<: *svc
+    container_name: mock-gateway
+    environment: {SERVICE: gateway, PORT: "8080", LOG_SLEEP: "${LOG_SLEEP:-0.05}"}
+    ports: ["18080:8080"]
+  orders:
+    <<: *svc
+    container_name: mock-orders
+    environment: {SERVICE: orders, PORT: "8080", LOG_SLEEP: "${LOG_SLEEP:-0.05}"}
+    ports: ["18081:8080"]
+  inventory:
+    <<: *svc
+    container_name: mock-inventory
+    environment: {SERVICE: inventory, PORT: "8080", NOISE_LINE: "1", LOG_SLEEP: "${LOG_SLEEP:-0.05}"}
+    ports: ["18082:8080"]
+  payments:
+    <<: *svc
+    container_name: mock-payments
+    environment: {SERVICE: payments, PORT: "8080", LOG_SLEEP: "${LOG_SLEEP:-0.05}"}
+    ports: ["18083:8080"]
+  postgres:
+    image: alpine:3.20
+    container_name: mock-postgres
+    command: ["sh", "-c", "echo 'not json: postgres stdout must never be read'; sleep 100000"]
+    restart: "no"

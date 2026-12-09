@@ -229,7 +229,7 @@ class Experiment:
 
         def add(ts, svc, metric, labels, value):
             rows.append({"experiment_id": exp_id, "timestamp": iso(ts), "service": svc, "metric": metric,
-                         "labels": json.dumps(labels, sort_keys=True) if labels else "{}",
+                         "labels": json.dumps(labels, sort_keys=True, separators=(",", ":")) if labels else "{}",
                          "value": value})
 
         for svc in SERVICES:

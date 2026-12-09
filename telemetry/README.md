@@ -68,3 +68,11 @@ t.get_quantile("EXP-001", "gateway", "http_request_duration_seconds", 0.95, t_fr
 - `tools/mock_data.py` — генератор мок-данных; `tools/integration_collector.py` — сквозной тест
 - `rca_telemetry/convert.py` — JSONL -> Parquet и БД для методов; `store.py` — слой доступа DuckDB; `quality.py` — проверки датасета
 - `data/private/` — ответы (ground truth), только для evaluation runner
+
+## Финальная сборка и отчёт о качестве
+
+```
+make final DATA=data_real
+```
+Выполняет `convert`, проверки качества (`--min-records 1000000`) и строит `data_real/QUALITY_REPORT.md`
+(`tools/quality_report.py`): состав по типам неисправностей, видимость сбоя в логах, эталонные записи, работа collector.

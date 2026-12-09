@@ -318,6 +318,24 @@ class Experiment:
         }
 
 
+def mark_evidence(sc, gt, logs_path, limit=20):
+    """Как runner: record_id строк, оставленных самим сбоем (в окне сбоя, у корневого сервиса или про него)."""
+    root, out = sc["service"], []
+    with open(logs_path) as f:
+        for line in f:
+            r = json.loads(line)
+            if not (gt["fault_start"] <= r["ts"] <= gt["fault_end"]):
+                continue
+            own = r["service"] == root and r["event"] in ("http_request", "db_query") and (
+                r.get("outcome") not in (None, "ok") or (r.get("status") or 0) >= 500 or (r.get("latency_ms") or 0) > 500
+                or (r.get("pool_wait_ms") or 0) > 200)
+            about = r["service"] != root and r["event"] == "upstream_call" and r.get("target") == root \
+                and r.get("outcome") != "ok"
+            if own or about:
+                out.append(r["record_id"])
+    return out[:limit]
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="data")
@@ -340,8 +358,10 @@ def main():
         with open(d / "metrics.jsonl", "w") as f:
             for r in rows:
                 f.write(json.dumps(r) + "\n")
+        gt = e.ground_truth()
+        gt["evidence_records"] = mark_evidence(sc, gt, d / "logs.jsonl")
         (out / "private" / "ground_truth" / (sc["id"] + ".json")).write_text(
-            json.dumps(e.ground_truth(), indent=2, ensure_ascii=False))
+            json.dumps(gt, indent=2, ensure_ascii=False))
         print("%s %-20s logs=%d metrics=%d" % (sc["id"], sc["type"], sum(len(v) for v in e.logs.values()), len(rows)))
 
 

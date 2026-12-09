@@ -57,7 +57,8 @@
 - Метрики контейнеров (docker stats): `container_cpu_percent`, `container_memory_bytes` для 5 контейнеров.
 
 ## Таблица `experiments` (только evaluation runner)
-`experiment_id, split, root_cause_service, fault_type, affected_services, warmup_start, fault_start, fault_end, recovery_end, fault_params`.
+`experiment_id, split, root_cause_service, fault_type, affected_services, warmup_start, fault_start, fault_end, recovery_end, fault_params, evidence_records`.
+`fault_start` = started_at из Fault API (для crash момент docker kill), `fault_end` = снятие сбоя (он же начало recovery), `recovery_end` = конец recovery. `evidence_records` (VARCHAR[]) = эталонные record_id строк логов, оставленных самим сбоем; размечает runner после остановки collector по `data/raw/<EXP>/logs.jsonl`; если поля нет, список пустой.
 Времена фактические, от Fault Injector. Методы эту таблицу не видят.
 
 ## API на DuckDB (Python, пакет `rca_telemetry`)

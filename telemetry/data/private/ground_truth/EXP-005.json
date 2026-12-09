@@ -12,5 +12,6 @@
   "warmup_start": "2026-12-07T10:40:00.000Z",
   "fault_start": "2026-12-07T10:40:20.000Z",
   "fault_end": "2026-12-07T10:40:50.000Z",
-  "recovery_end": "2026-12-07T10:41:00.000Z"
+  "recovery_end": "2026-12-07T10:41:00.000Z",
+  "evidence_records": []
 }

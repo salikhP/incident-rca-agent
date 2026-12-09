@@ -14,5 +14,27 @@
   "warmup_start": "2026-12-07T10:30:00.000Z",
   "fault_start": "2026-12-07T10:30:20.000Z",
   "fault_end": "2026-12-07T10:30:50.000Z",
-  "recovery_end": "2026-12-07T10:31:00.000Z"
+  "recovery_end": "2026-12-07T10:31:00.000Z",
+  "evidence_records": [
+    "EXP-004:gateway:137",
+    "EXP-004:gateway:139",
+    "EXP-004:gateway:140",
+    "EXP-004:gateway:147",
+    "EXP-004:gateway:148",
+    "EXP-004:gateway:150",
+    "EXP-004:gateway:151",
+    "EXP-004:gateway:157",
+    "EXP-004:gateway:158",
+    "EXP-004:gateway:160",
+    "EXP-004:gateway:167",
+    "EXP-004:gateway:168",
+    "EXP-004:gateway:182",
+    "EXP-004:gateway:185",
+    "EXP-004:gateway:186",
+    "EXP-004:gateway:188",
+    "EXP-004:gateway:190",
+    "EXP-004:gateway:191",
+    "EXP-004:gateway:198",
+    "EXP-004:gateway:199"
+  ]
 }

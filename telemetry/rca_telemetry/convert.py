@@ -83,10 +83,10 @@ def convert(data_dir):
         con.execute(
             """COPY (
                  SELECT experiment_id, split, root_cause_service, fault_type, affected_services,
-                        fault_params,
+                        fault_params, COALESCE(evidence_records, []::VARCHAR[]) AS evidence_records,
                         strptime(warmup_start, '%s') AS warmup_start, strptime(fault_start, '%s') AS fault_start,
                         strptime(fault_end, '%s') AS fault_end, strptime(recovery_end, '%s') AS recovery_end
-                 FROM read_json('%s/*.json', format='auto', columns={'experiment_id':'VARCHAR','split':'VARCHAR','root_cause_service':'VARCHAR','fault_type':'VARCHAR','affected_services':'VARCHAR[]','fault_params':'JSON','warmup_start':'VARCHAR','fault_start':'VARCHAR','fault_end':'VARCHAR','recovery_end':'VARCHAR'})
+                 FROM read_json('%s/*.json', format='auto', columns={'experiment_id':'VARCHAR','split':'VARCHAR','root_cause_service':'VARCHAR','fault_type':'VARCHAR','affected_services':'VARCHAR[]','fault_params':'JSON','evidence_records':'VARCHAR[]','warmup_start':'VARCHAR','fault_start':'VARCHAR','fault_end':'VARCHAR','recovery_end':'VARCHAR'})
                  ORDER BY experiment_id
                ) TO '%s' (FORMAT PARQUET)"""
             % (TS_FMT, TS_FMT, TS_FMT, TS_FMT, private / "ground_truth", private / "experiments.parquet"))

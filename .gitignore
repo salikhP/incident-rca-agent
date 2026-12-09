@@ -3,3 +3,4 @@ __pycache__/
 .pytest_cache/
 telemetry/data/raw/
 telemetry/data/telemetry.duckdb
+telemetry/data_real/

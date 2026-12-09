@@ -13,5 +13,27 @@
   "warmup_start": "2026-12-07T11:00:00.000Z",
   "fault_start": "2026-12-07T11:00:20.000Z",
   "fault_end": "2026-12-07T11:00:50.000Z",
-  "recovery_end": "2026-12-07T11:01:00.000Z"
+  "recovery_end": "2026-12-07T11:01:00.000Z",
+  "evidence_records": [
+    "EXP-007:orders:198",
+    "EXP-007:orders:200",
+    "EXP-007:orders:201",
+    "EXP-007:orders:204",
+    "EXP-007:orders:205",
+    "EXP-007:orders:211",
+    "EXP-007:orders:212",
+    "EXP-007:orders:215",
+    "EXP-007:orders:216",
+    "EXP-007:orders:219",
+    "EXP-007:orders:221",
+    "EXP-007:orders:223",
+    "EXP-007:orders:226",
+    "EXP-007:orders:231",
+    "EXP-007:orders:235",
+    "EXP-007:orders:236",
+    "EXP-007:orders:238",
+    "EXP-007:orders:242",
+    "EXP-007:orders:244",
+    "EXP-007:orders:247"
+  ]
 }

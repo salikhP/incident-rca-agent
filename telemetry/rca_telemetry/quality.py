@@ -99,6 +99,13 @@ def run_checks(data_dir, min_records=0):
         add("БД методов без ground truth", tabs == ["logs", "metrics", "windows"], "таблицы: %s" % tabs)
         mdb.close()
 
+    bad_ev = con.execute("""
+        SELECT e.experiment_id, r.rid FROM (SELECT experiment_id, unnest(evidence_records) AS rid FROM exp) r
+        JOIN exp e USING (experiment_id)
+        WHERE r.rid NOT IN (SELECT record_id FROM logs l WHERE l.experiment_id = e.experiment_id)""").fetchall()
+    n_ev = one("SELECT coalesce(sum(len(evidence_records)), 0) FROM exp")
+    add("evidence_records ссылаются на существующие записи", not bad_ev, "всего эталонных записей: %d, битых: %d %s" % (n_ev, len(bad_ev), bad_ev[:3]))
+
     per_exp = con.execute("""SELECT experiment_id, count(*) AS n FROM logs GROUP BY 1 ORDER BY 1""").fetchall()
     return checks, {"logs": n_logs, "metrics": n_metrics, "experiments": n_exp,
                     "logs_per_experiment_min": min((n for _, n in per_exp), default=0),

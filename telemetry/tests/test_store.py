@@ -121,3 +121,21 @@ def test_up_zero_when_crashed(data):
     assert {u["value"] for u in ups} == {0.0, 1.0}
     assert t.get_metrics("EXP-003", "gateway", "up", limit=500) and \
         {u["value"] for u in t.get_metrics("EXP-003", "gateway", "up", limit=500)} == {1.0}
+
+
+def test_ground_truth_evidence_records(data):
+    g = GroundTruthStore(data)
+    gt = g.get_ground_truth("EXP-001")
+    assert gt["evidence_records"] and all(r.startswith("EXP-001:") for r in gt["evidence_records"])
+    assert all(g.record_exists(r) for r in gt["evidence_records"])
+    assert isinstance(gt["evidence_records"], list)
+
+
+def test_missing_evidence_records_is_empty_list(tmp_path):
+    import json, pathlib
+    d = str(tmp_path)
+    subprocess.run([sys.executable, ROOT + "/tools/mock_data.py", "--out", d], check=True, capture_output=True)
+    for f in pathlib.Path(d, "private", "ground_truth").glob("*.json"):  # как будто runner не разметил
+        j = json.loads(f.read_text()); j.pop("evidence_records"); f.write_text(json.dumps(j))
+    convert(d); build_method_db(d)
+    assert GroundTruthStore(d).get_ground_truth("EXP-002")["evidence_records"] == []

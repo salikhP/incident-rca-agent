@@ -21,7 +21,9 @@ from collections import defaultdict
 SERVICES = ["gateway", "orders", "inventory", "payments"]
 BUCKETS = [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2, 3, 5, 10]
 POOL_MAX = 10
-MAX_ATTEMPTS = 2
+POOL_WAIT_MAX_MS = 500.0   # ожидание соединения дольше -> pool_timeout
+DB_QUERY_TIMEOUT_MS = 1000.0
+RETRY_PAUSE_MS = 100
 RESTART_DELAY_S = 2.5
 
 # (service, method, route) -> шаги: ("db", op, table) | ("call", target, method, route)
@@ -47,7 +49,7 @@ SCENARIOS = [
     dict(id="EXP-003", split="single", service="payments", type="crash", params={}),
     dict(id="EXP-004", split="single", service="inventory", type="error_rate", params={"rate": 0.6, "status": 500}),
     dict(id="EXP-005", split="single", service="orders", type="cpu_hog", params={"cores": 1}),
-    dict(id="EXP-006", split="cascade", service="payments", type="memory_leak", params={"rate_mb_per_s": 3}),
+    dict(id="EXP-006", split="cascade", service="payments", type="memory_leak", params={"rate_mb_per_s": 2, "max_mb": 150}),
     dict(id="EXP-007", split="single", service="inventory", type="db_slow", params={"latency_ms": 800}),
 ]
 
@@ -82,7 +84,8 @@ class Experiment:
     def leaked_mb(self, svc, t):
         if self.sc["type"] != "memory_leak" or self.sc["service"] != svc or t < self.fault_start:
             return 0.0
-        return self.sc["params"]["rate_mb_per_s"] * (min(t, self.fault_end) - self.fault_start)
+        p = self.sc["params"]
+        return min(p["rate_mb_per_s"] * (min(t, self.fault_end) - self.fault_start), p.get("max_mb", 150))
 
     # --- логирование -----------------------------------------------------
     def log(self, svc, ts, level, event, rid, msg, **fields):
@@ -100,14 +103,16 @@ class Experiment:
         if ftype == "db_slow":
             lat += p["latency_ms"] * rng.uniform(0.9, 1.1)
             if rng.random() < 0.35:
-                wait += rng.uniform(200, 1500)
+                wait += rng.uniform(50, 400)
         elif ftype == "db_pool_exhaustion":
-            if rng.random() < 0.15:
-                wait, outcome, err = 5000.0, "pool_timeout", "pool acquire timeout"
+            if rng.random() < 0.25:
+                wait, outcome, err = POOL_WAIT_MAX_MS, "pool_timeout", "pool acquire timeout"
             else:
-                wait += rng.uniform(300, 2500)
+                wait += rng.uniform(100, 450)
         elif ftype == "cpu_hog":
             lat *= 3
+        if outcome == "ok" and lat > DB_QUERY_TIMEOUT_MS:
+            lat, outcome, err = DB_QUERY_TIMEOUT_MS, "timeout", "query timeout"
         if outcome == "ok" and rng.random() < 0.001:
             outcome, err = "error", "deadlock detected"
         total = lat + wait
@@ -119,10 +124,14 @@ class Experiment:
 
     # --- вызов зависимости ------------------------------------------------
     def call(self, caller, target, t, method, route, rid):
-        timeout = 3000.0 if caller == "gateway" else 1000.0
+        # gateway -> orders: 5 с и без ретраев; остальные вызовы: 1 с на попытку, до 2 попыток
+        if caller == "gateway" and target == "orders":
+            timeout, max_attempts = 5000.0, 1
+        else:
+            timeout, max_attempts = 1000.0, 2
         elapsed = 0.0
         outcome, status = "ok", 200
-        for attempt in range(1, MAX_ATTEMPTS + 1):
+        for attempt in range(1, max_attempts + 1):
             res = self.serve(target, t + elapsed / 1000, caller, method, route, rid)
             if res is None:
                 outcome, status, lat = "conn_refused", 0, self.rng.uniform(0.5, 1.5)
@@ -135,7 +144,7 @@ class Experiment:
                     outcome, status, err = "http_error", st, "http status %d" % st
                 else:
                     outcome, status, err = "ok", st, None
-            retry = outcome != "ok" and attempt < MAX_ATTEMPTS
+            retry = outcome != "ok" and attempt < max_attempts
             level = "info" if outcome == "ok" else ("warn" if retry else "error")
             self.log(caller, t + (elapsed + lat) / 1000, level, "upstream_call", rid,
                      "upstream call ok" if outcome == "ok" else "upstream call failed",
@@ -144,7 +153,7 @@ class Experiment:
             elapsed += lat
             if not retry:
                 break
-            elapsed += 50
+            elapsed += RETRY_PAUSE_MS
         return outcome, status, elapsed
 
     # --- обработка входящего запроса ---------------------------------------

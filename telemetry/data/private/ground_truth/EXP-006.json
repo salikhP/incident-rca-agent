@@ -8,7 +8,8 @@
     "gateway"
   ],
   "fault_params": {
-    "rate_mb_per_s": 3
+    "rate_mb_per_s": 2,
+    "max_mb": 150
   },
   "warmup_start": "2026-12-07T10:50:00.000Z",
   "fault_start": "2026-12-07T10:50:20.000Z",

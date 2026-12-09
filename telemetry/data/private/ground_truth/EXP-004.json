@@ -17,7 +17,7 @@
   "recovery_end": "2026-12-07T10:31:00.000Z",
   "evidence_records": [
     "EXP-004:gateway:137",
-    "EXP-004:gateway:139",
+    "EXP-004:gateway:138",
     "EXP-004:gateway:140",
     "EXP-004:gateway:147",
     "EXP-004:gateway:148",
@@ -28,11 +28,11 @@
     "EXP-004:gateway:160",
     "EXP-004:gateway:167",
     "EXP-004:gateway:168",
-    "EXP-004:gateway:182",
+    "EXP-004:gateway:180",
     "EXP-004:gateway:185",
     "EXP-004:gateway:186",
     "EXP-004:gateway:188",
-    "EXP-004:gateway:190",
+    "EXP-004:gateway:189",
     "EXP-004:gateway:191",
     "EXP-004:gateway:198",
     "EXP-004:gateway:199"

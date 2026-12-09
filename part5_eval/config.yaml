@@ -26,6 +26,9 @@ methods:
       fallbacks: true            # retry on a fallback model if the request is declined
       price_per_mtok: {input: 4.0, output: 20.0}   # USD per 1M tokens, for cost_usd
       max_log_lines_per_service: 5
-  # The agent is added later.
+  - name: agent         # AI agent (agent/), settings in agent/config.yaml
+    enabled: false      # true to run; costs money unless profile is dry
+    params:
+      profile: gpt-mini # gpt-mini | dry (no network)
 
 output_dir: results

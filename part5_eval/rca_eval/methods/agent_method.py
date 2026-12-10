@@ -21,7 +21,7 @@ from .base import Method
 
 def _find_agent_dir(setting: str | None) -> Path:
     here = Path(__file__).resolve()
-    candidates = [Path(setting)] if setting else [p / "agent" for p in here.parents[:4]]
+    candidates = [Path(setting)] if setting else [p / "agent" for p in list(here.parents)[:4]]
     for c in candidates:
         if (c / "rca_agent").is_dir():
             return c.resolve()

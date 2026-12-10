@@ -1,0 +1,40 @@
+# B1 thresholds tuned by rca_eval.tune_rules on 30 tuning incidents only.
+# Tuning top-1 0.967 -> 1.000, fault type 0.800 -> 0.833.
+# Source: b1_rules.yaml. Do not tune on single/cascade.
+
+reference_s: 15
+step_s: 5
+culprit: downstream
+rules:
+- name: service_down
+  fault_type: crash
+  feature: up_zero_count
+  threshold: 3.0
+- name: scrapes_missing
+  fault_type: crash
+  feature: scrape_gap_s
+  threshold: 5.0
+- name: pool_full
+  fault_type: db_pool_exhaustion
+  feature: pool_util_max
+  threshold: 0.9
+- name: pool_wait
+  fault_type: db_slow
+  feature: pool_wait_rate_max
+  threshold: 1.0
+- name: cpu_saturated
+  fault_type: cpu_hog
+  feature: cpu_max_percent
+  threshold: 80.0
+- name: memory_growth
+  fault_type: memory_leak
+  feature: memory_growth
+  threshold: 1.5
+- name: errors_5xx
+  fault_type: error_rate
+  feature: error_ratio
+  threshold: 0.009
+- name: latency_spike
+  fault_type: high_latency
+  feature: p95_ratio
+  threshold: 5.0

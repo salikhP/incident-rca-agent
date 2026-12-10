@@ -19,12 +19,11 @@ methods:
   - name: llm           # B2: one LLM call per incident, no tools
     enabled: false      # true to run; costs money (see price below)
     params:
-      provider: anthropic        # anthropic | mock (mock = no network, for dry runs)
-      model: claude-opus-5-5
-      effort: medium             # low | medium | high | xhigh | max
+      provider: openai           # openai | anthropic | mock (mock = no network, for dry runs)
+      model: gpt-5.4-mini        # same model as the agent (agent/config.yaml)
+      effort: low                # same reasoning effort as the agent
       max_tokens: 8000
-      fallbacks: true            # retry on a fallback model if the request is declined
-      price_per_mtok: {input: 4.0, output: 20.0}   # USD per 1M tokens, for cost_usd
+      price_per_mtok: {input: 0.75, output: 4.50}  # USD per 1M tokens, as in agent/config.yaml
       max_log_lines_per_service: 5
   - name: agent         # AI agent (agent/), settings in agent/config.yaml
     enabled: false      # true to run; costs money unless profile is dry

@@ -54,8 +54,31 @@ class RuleBaseline(Method):
         if incident.telemetry is None or incident.window is None:
             raise ValueError(f"{incident.id}: no telemetry, B1 needs metrics")
 
-        feats = {s: service_features(incident.telemetry, incident.id, s, incident.window,
-                                     self.reference_s, self.step_s) for s in SERVICES}
+        feats = self.features(incident)
+        ranking, rule, fired = self.decide(feats)
+        return MethodResponse(
+            incident_id=incident.id,
+            method=self.name,
+            root_cause_service=ranking[0],
+            service_ranking=ranking,
+            fault_type=rule.fault_type,
+            details={
+                "culprit_strategy": self.culprit,
+                "fallback": not fired,
+                "fired": [{"service": s, "rule": r.name, "score": round(sc, 3)}
+                          for s, (r, sc) in fired.items()],
+                "features": {s: {k: round(v, 4) for k, v in f.items()} for s, f in feats.items()},
+            },
+        )
+
+    def features(self, incident: Incident) -> dict[str, dict[str, float]]:
+        return {s: service_features(incident.telemetry, incident.id, s, incident.window,
+                                    self.reference_s, self.step_s) for s in SERVICES}
+
+    def decide(self, feats: dict[str, dict[str, float]]
+               ) -> tuple[list[str], Rule, dict[str, tuple[Rule, float]]]:
+        """Rules over precomputed features -> (ranking, rule, fired). Split out
+        so threshold tuning (rca_eval.tune_rules) can reuse features."""
         fired: dict[str, tuple[Rule, float]] = {}   # first fired rule per service
         best: dict[str, tuple[Rule, float]] = {}    # strongest signal per service
         for svc in SERVICES:
@@ -75,21 +98,7 @@ class RuleBaseline(Method):
             # Nothing crossed a threshold: take the closest signal.
             ranking = sorted(SERVICES, key=by_best, reverse=True)
             rule = best[ranking[0]][0]
-
-        return MethodResponse(
-            incident_id=incident.id,
-            method=self.name,
-            root_cause_service=ranking[0],
-            service_ranking=ranking,
-            fault_type=rule.fault_type,
-            details={
-                "culprit_strategy": self.culprit,
-                "fallback": not fired,
-                "fired": [{"service": s, "rule": r.name, "score": round(sc, 3)}
-                          for s, (r, sc) in fired.items()],
-                "features": {s: {k: round(v, 4) for k, v in f.items()} for s, f in feats.items()},
-            },
-        )
+        return ranking, rule, fired
 
     def _key(self, service: str, score: float) -> tuple:
         if self.culprit == "downstream":

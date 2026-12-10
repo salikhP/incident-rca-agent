@@ -65,7 +65,7 @@ def build(data, min_records):
 
     L.append("\n## 3. Состав по типам неисправностей\n")
     rows = q("""SELECT e.split, e.fault_type, count(*) AS n,
-                       sum(len(e.evidence_records)) AS ev
+                       sum(len(e.evidence_records) + coalesce(json_array_length(e.metric_evidence), 0)) AS ev
                 FROM exp e GROUP BY 1, 2 ORDER BY 1, 2""")
     counts = {(s, f): (n, ev) for s, f, n, ev in rows}
     per = q("""SELECT e.split, e.fault_type,
@@ -114,7 +114,7 @@ def build(data, min_records):
                     for a, s, f, c, nf, ef, nw, ew in vis]))
 
     L.append("\n## 8. Ground truth и эталонные записи\n")
-    ev = q("SELECT experiment_id, fault_type, split, len(evidence_records) FROM exp ORDER BY 1")
+    ev = q("SELECT experiment_id, fault_type, split, len(evidence_records) + coalesce(json_array_length(metric_evidence), 0) FROM exp ORDER BY 1")
     L.append("Экспериментов без эталонных записей: %d из %d.\n" % (sum(1 for r in ev if r[3] == 0), len(ev)))
     L.append(table(["Эксперимент", "Тип", "Split", "Эталонных записей"], ev))
 
@@ -124,7 +124,7 @@ def build(data, min_records):
         m = duckdb.connect(str(mdb), read_only=True)
         w = m.execute("""SELECT count(*), min(epoch(win_to) - epoch(win_from)), avg(epoch(win_to) - epoch(win_from)),
                                 max(epoch(win_to) - epoch(win_from)) FROM windows""").fetchone()
-        L.append("Окон: %d. Длина окна, с: мин %.0f, средняя %.0f, макс %.0f. Запас до сбоя 45–75 с и после 20–40 с, "
+        L.append("Окон: %d. Длина окна, с: мин %.0f, средняя %.0f, макс %.0f. Запас до сбоя 20–28 с и после 5–12 с, "
                  "случайный, но детерминирован по ID эксперимента. БД методов содержит только таблицы logs, metrics, windows." % w)
         m.close()
     else:

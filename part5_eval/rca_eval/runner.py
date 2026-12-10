@@ -95,7 +95,7 @@ def score(method: Method, item: LabeledIncident,
         # For the "blamed the victim instead of the culprit" analysis.
         blamed_victim=resp.root_cause_service in gt.affected_services,
         evidence=(score_evidence(store, item.incident.id, resp.evidence, gt, grace_s)
-                  if store is not None and (resp.evidence or gt.evidence_records) else None),
+                  if store is not None and (resp.evidence or gt.evidence_records or gt.metric_evidence) else None),
     )
     return row
 

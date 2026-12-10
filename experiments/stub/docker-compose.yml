@@ -1,0 +1,39 @@
+# Стенд-заглушка по контракту Testbed v0: те же имена контейнеров, порты и лимиты.
+#   docker compose -f stub/docker-compose.yml up -d --build    (из папки experiments/)
+#   docker compose -f stub/docker-compose.yml down
+x-svc: &svc
+  build: {context: .., dockerfile: stub/Dockerfile}
+  image: rca-stubstand
+  restart: "no"            # после crash контейнер поднимает runner (docker start)
+  networks: [rca-net]
+  cpus: 1
+  mem_limit: 256m
+
+services:
+  gateway:
+    <<: *svc
+    container_name: gateway
+    command: ["-service", "gateway"]
+    environment: {GOMEMLIMIT: 200MiB}
+    ports: ["8080:8080"]
+  orders:
+    <<: *svc
+    container_name: orders
+    command: ["-service", "orders"]
+    environment: {GOMEMLIMIT: 200MiB}
+    ports: ["8081:8081"]
+  inventory:
+    <<: *svc
+    container_name: inventory
+    command: ["-service", "inventory"]
+    environment: {GOMEMLIMIT: 200MiB}
+    ports: ["8082:8082"]
+  payments:
+    <<: *svc
+    container_name: payments
+    command: ["-service", "payments"]
+    environment: {GOMEMLIMIT: 200MiB}
+    ports: ["8083:8083"]
+
+networks:
+  rca-net: {}

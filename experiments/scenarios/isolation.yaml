@@ -1,0 +1,27 @@
+version: 2
+defaults:
+  load:
+    rps: 20
+  duration:
+    warmup: 30
+    fault: 30
+    recovery: 15
+experiments:
+- id: CONTROL-001
+  split: tuning
+  fault:
+    service: gateway
+    type: high_latency
+    latency_ms: 1
+- id: CONTROL-002
+  split: tuning
+  fault:
+    service: orders
+    type: cpu_hog
+    cores: 3
+- id: CONTROL-003
+  split: tuning
+  fault:
+    service: inventory
+    type: cpu_hog
+    cores: 3

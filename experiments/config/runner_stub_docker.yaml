@@ -1,0 +1,16 @@
+# Runner против стенда-заглушки в Docker (пилот до настоящего стенда):
+#   docker compose -f stub/docker-compose.yml up -d --build
+#   go build -o bin/stubcollector ./cmd/stubcollector
+#   go run ./cmd/exprun run -config config/runner_stub_docker.yaml -scenarios scenarios/pilot.yaml
+# Всё как в runner.yaml (docker kill/start, Fault API), кроме collector и папок вывода.
+
+collector:
+  cmd: [bin/stubcollector, --experiment-id, "{id}", --out, pilot_data/raw/]
+  tail_s: 2
+
+output:
+  ground_truth_dir: ../pilot_data/private/ground_truth
+  runs_dir: ../pilot_data/private/runs
+  raw_dir: ../pilot_data/raw
+
+pause_between_s: 2

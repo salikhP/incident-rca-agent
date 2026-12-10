@@ -1,0 +1,1052 @@
+# Сгенерировано: exprun gen -seed 42
+# Длительности в секундах. Параметры сбоев черновые, уточнить на пилоте со стендом.
+# Файл содержит ответы: методам и агенту его не показывать.
+version: 2
+seed: 42
+defaults:
+    load:
+        rps: 20
+    duration:
+        warmup: 30
+        fault: 60
+        recovery: 15
+experiments:
+    - id: EXP-001
+      split: single
+      fault:
+        service: inventory
+        type: db_pool_exhaustion
+        held_conns: 10
+    - id: EXP-002
+      split: cascade
+      fault:
+        service: payments
+        type: error_rate
+        rate: 0.82
+        status: 503
+    - id: EXP-003
+      split: cascade
+      fault:
+        service: inventory
+        type: crash
+    - id: EXP-004
+      split: tuning
+      fault:
+        service: inventory
+        type: memory_leak
+        max_mb: 185
+        rate_mb_per_s: 2
+    - id: EXP-005
+      split: single
+      fault:
+        service: inventory
+        type: high_latency
+        latency_ms: 550
+    - id: EXP-006
+      split: single
+      fault:
+        service: orders
+        type: db_pool_exhaustion
+        held_conns: 10
+    - id: EXP-007
+      split: single
+      fault:
+        service: gateway
+        type: cpu_hog
+        cores: 3
+    - id: EXP-008
+      split: single
+      fault:
+        service: payments
+        type: high_latency
+        latency_ms: 1350
+    - id: EXP-009
+      split: cascade
+      fault:
+        service: inventory
+        type: high_latency
+        latency_ms: 2500
+    - id: EXP-010
+      split: single
+      fault:
+        service: inventory
+        type: crash
+    - id: EXP-011
+      split: tuning
+      fault:
+        service: payments
+        type: error_rate
+        rate: 0.42
+        status: 500
+    - id: EXP-012
+      split: tuning
+      fault:
+        service: orders
+        type: db_slow
+        latency_ms: 50
+    - id: EXP-013
+      split: cascade
+      fault:
+        service: inventory
+        type: error_rate
+        rate: 0.61
+        status: 503
+    - id: EXP-014
+      split: single
+      fault:
+        service: gateway
+        type: error_rate
+        rate: 0.33
+        status: 500
+    - id: EXP-015
+      split: cascade
+      fault:
+        service: payments
+        type: crash
+    - id: EXP-016
+      split: single
+      fault:
+        service: inventory
+        type: db_pool_exhaustion
+        held_conns: 10
+    - id: EXP-017
+      split: tuning
+      fault:
+        service: orders
+        type: memory_leak
+        max_mb: 185
+        rate_mb_per_s: 2
+    - id: EXP-018
+      split: tuning
+      fault:
+        service: payments
+        type: error_rate
+        rate: 0.24
+        status: 500
+    - id: EXP-019
+      split: single
+      fault:
+        service: payments
+        type: db_slow
+        latency_ms: 50
+    - id: EXP-020
+      split: tuning
+      fault:
+        service: gateway
+        type: high_latency
+        latency_ms: 1150
+    - id: EXP-021
+      split: single
+      fault:
+        service: inventory
+        type: db_slow
+        latency_ms: 50
+    - id: EXP-022
+      split: cascade
+      fault:
+        service: inventory
+        type: db_pool_exhaustion
+        held_conns: 10
+    - id: EXP-023
+      split: cascade
+      fault:
+        service: payments
+        type: db_slow
+        latency_ms: 250
+    - id: EXP-024
+      split: tuning
+      fault:
+        service: payments
+        type: high_latency
+        latency_ms: 1350
+    - id: EXP-025
+      split: single
+      fault:
+        service: orders
+        type: memory_leak
+        max_mb: 185
+        rate_mb_per_s: 2
+    - id: EXP-026
+      split: single
+      fault:
+        service: inventory
+        type: memory_leak
+        max_mb: 185
+        rate_mb_per_s: 2
+    - id: EXP-027
+      split: cascade
+      fault:
+        service: payments
+        type: crash
+    - id: EXP-028
+      split: single
+      fault:
+        service: payments
+        type: db_pool_exhaustion
+        held_conns: 10
+    - id: EXP-029
+      split: single
+      fault:
+        service: payments
+        type: error_rate
+        rate: 0.43
+        status: 500
+    - id: EXP-030
+      split: cascade
+      fault:
+        service: inventory
+        type: db_pool_exhaustion
+        held_conns: 10
+    - id: EXP-031
+      split: single
+      fault:
+        service: inventory
+        type: db_pool_exhaustion
+        held_conns: 10
+    - id: EXP-032
+      split: single
+      fault:
+        service: payments
+        type: db_slow
+        latency_ms: 50
+    - id: EXP-033
+      split: single
+      fault:
+        service: orders
+        type: db_slow
+        latency_ms: 100
+    - id: EXP-034
+      split: single
+      fault:
+        service: inventory
+        type: high_latency
+        latency_ms: 1400
+    - id: EXP-035
+      split: single
+      fault:
+        service: inventory
+        type: error_rate
+        rate: 0.47
+        status: 503
+    - id: EXP-036
+      split: cascade
+      fault:
+        service: inventory
+        type: db_pool_exhaustion
+        held_conns: 10
+    - id: EXP-037
+      split: tuning
+      fault:
+        service: inventory
+        type: db_slow
+        latency_ms: 100
+    - id: EXP-038
+      split: single
+      fault:
+        service: orders
+        type: db_slow
+        latency_ms: 50
+    - id: EXP-039
+      split: single
+      fault:
+        service: gateway
+        type: memory_leak
+        max_mb: 185
+        rate_mb_per_s: 2
+    - id: EXP-040
+      split: single
+      fault:
+        service: orders
+        type: crash
+    - id: EXP-041
+      split: single
+      fault:
+        service: payments
+        type: cpu_hog
+        cores: 3
+    - id: EXP-042
+      split: tuning
+      fault:
+        service: orders
+        type: db_pool_exhaustion
+        held_conns: 10
+    - id: EXP-043
+      split: single
+      fault:
+        service: orders
+        type: db_pool_exhaustion
+        held_conns: 10
+    - id: EXP-044
+      split: tuning
+      fault:
+        service: orders
+        type: cpu_hog
+        cores: 3
+    - id: EXP-045
+      split: tuning
+      fault:
+        service: gateway
+        type: error_rate
+        rate: 0.33
+        status: 500
+    - id: EXP-046
+      split: cascade
+      fault:
+        service: inventory
+        type: error_rate
+        rate: 0.69
+        status: 503
+    - id: EXP-047
+      split: single
+      fault:
+        service: payments
+        type: db_slow
+        latency_ms: 100
+    - id: EXP-048
+      split: single
+      fault:
+        service: orders
+        type: db_pool_exhaustion
+        held_conns: 10
+    - id: EXP-049
+      split: tuning
+      fault:
+        service: orders
+        type: db_slow
+        latency_ms: 100
+    - id: EXP-050
+      split: cascade
+      fault:
+        service: inventory
+        type: db_pool_exhaustion
+        held_conns: 10
+    - id: EXP-051
+      split: cascade
+      fault:
+        service: inventory
+        type: error_rate
+        rate: 0.89
+        status: 503
+    - id: EXP-052
+      split: single
+      fault:
+        service: payments
+        type: memory_leak
+        max_mb: 185
+        rate_mb_per_s: 2
+    - id: EXP-053
+      split: single
+      fault:
+        service: payments
+        type: high_latency
+        latency_ms: 450
+    - id: EXP-054
+      split: single
+      fault:
+        service: gateway
+        type: memory_leak
+        max_mb: 185
+        rate_mb_per_s: 2
+    - id: EXP-055
+      split: cascade
+      fault:
+        service: payments
+        type: db_slow
+        latency_ms: 850
+    - id: EXP-056
+      split: cascade
+      fault:
+        service: inventory
+        type: crash
+    - id: EXP-057
+      split: single
+      fault:
+        service: orders
+        type: cpu_hog
+        cores: 3
+    - id: EXP-058
+      split: single
+      fault:
+        service: gateway
+        type: cpu_hog
+        cores: 3
+    - id: EXP-059
+      split: single
+      fault:
+        service: inventory
+        type: db_pool_exhaustion
+        held_conns: 10
+    - id: EXP-060
+      split: cascade
+      fault:
+        service: inventory
+        type: db_slow
+        latency_ms: 600
+    - id: EXP-061
+      split: single
+      fault:
+        service: orders
+        type: cpu_hog
+        cores: 3
+    - id: EXP-062
+      split: cascade
+      fault:
+        service: payments
+        type: error_rate
+        rate: 0.69
+        status: 503
+    - id: EXP-063
+      split: single
+      fault:
+        service: inventory
+        type: cpu_hog
+        cores: 3
+    - id: EXP-064
+      split: cascade
+      fault:
+        service: inventory
+        type: db_slow
+        latency_ms: 450
+    - id: EXP-065
+      split: single
+      fault:
+        service: inventory
+        type: error_rate
+        rate: 0.45
+        status: 500
+    - id: EXP-066
+      split: cascade
+      fault:
+        service: inventory
+        type: high_latency
+        latency_ms: 1600
+    - id: EXP-067
+      split: single
+      fault:
+        service: payments
+        type: cpu_hog
+        cores: 3
+    - id: EXP-068
+      split: single
+      fault:
+        service: inventory
+        type: crash
+    - id: EXP-069
+      split: single
+      fault:
+        service: gateway
+        type: high_latency
+        latency_ms: 450
+    - id: EXP-070
+      split: single
+      fault:
+        service: orders
+        type: high_latency
+        latency_ms: 350
+    - id: EXP-071
+      split: single
+      fault:
+        service: gateway
+        type: error_rate
+        rate: 0.26
+        status: 503
+    - id: EXP-072
+      split: single
+      fault:
+        service: orders
+        type: db_slow
+        latency_ms: 50
+    - id: EXP-073
+      split: single
+      fault:
+        service: orders
+        type: cpu_hog
+        cores: 3
+    - id: EXP-074
+      split: cascade
+      fault:
+        service: payments
+        type: db_pool_exhaustion
+        held_conns: 10
+    - id: EXP-075
+      split: single
+      fault:
+        service: orders
+        type: crash
+    - id: EXP-076
+      split: single
+      fault:
+        service: inventory
+        type: db_pool_exhaustion
+        held_conns: 10
+    - id: EXP-077
+      split: single
+      fault:
+        service: inventory
+        type: high_latency
+        latency_ms: 800
+    - id: EXP-078
+      split: single
+      fault:
+        service: payments
+        type: memory_leak
+        max_mb: 185
+        rate_mb_per_s: 2
+    - id: EXP-079
+      split: single
+      fault:
+        service: inventory
+        type: high_latency
+        latency_ms: 1000
+    - id: EXP-080
+      split: tuning
+      fault:
+        service: payments
+        type: memory_leak
+        max_mb: 185
+        rate_mb_per_s: 2
+    - id: EXP-081
+      split: single
+      fault:
+        service: gateway
+        type: memory_leak
+        max_mb: 185
+        rate_mb_per_s: 2
+    - id: EXP-082
+      split: single
+      fault:
+        service: inventory
+        type: db_slow
+        latency_ms: 100
+    - id: EXP-083
+      split: cascade
+      fault:
+        service: payments
+        type: high_latency
+        latency_ms: 2800
+    - id: EXP-084
+      split: single
+      fault:
+        service: inventory
+        type: crash
+    - id: EXP-085
+      split: cascade
+      fault:
+        service: payments
+        type: db_pool_exhaustion
+        held_conns: 10
+    - id: EXP-086
+      split: tuning
+      fault:
+        service: orders
+        type: error_rate
+        rate: 0.28
+        status: 500
+    - id: EXP-087
+      split: single
+      fault:
+        service: inventory
+        type: cpu_hog
+        cores: 3
+    - id: EXP-088
+      split: single
+      fault:
+        service: gateway
+        type: cpu_hog
+        cores: 3
+    - id: EXP-089
+      split: cascade
+      fault:
+        service: payments
+        type: db_slow
+        latency_ms: 600
+    - id: EXP-090
+      split: single
+      fault:
+        service: gateway
+        type: cpu_hog
+        cores: 3
+    - id: EXP-091
+      split: single
+      fault:
+        service: payments
+        type: db_pool_exhaustion
+        held_conns: 10
+    - id: EXP-092
+      split: tuning
+      fault:
+        service: inventory
+        type: db_slow
+        latency_ms: 50
+    - id: EXP-093
+      split: single
+      fault:
+        service: payments
+        type: error_rate
+        rate: 0.34
+        status: 503
+    - id: EXP-094
+      split: single
+      fault:
+        service: inventory
+        type: memory_leak
+        max_mb: 185
+        rate_mb_per_s: 2
+    - id: EXP-095
+      split: single
+      fault:
+        service: inventory
+        type: cpu_hog
+        cores: 3
+    - id: EXP-096
+      split: single
+      fault:
+        service: payments
+        type: db_pool_exhaustion
+        held_conns: 10
+    - id: EXP-097
+      split: cascade
+      fault:
+        service: inventory
+        type: db_slow
+        latency_ms: 500
+    - id: EXP-098
+      split: single
+      fault:
+        service: inventory
+        type: error_rate
+        rate: 0.59
+        status: 503
+    - id: EXP-099
+      split: cascade
+      fault:
+        service: payments
+        type: db_slow
+        latency_ms: 750
+    - id: EXP-100
+      split: single
+      fault:
+        service: inventory
+        type: crash
+    - id: EXP-101
+      split: single
+      fault:
+        service: payments
+        type: memory_leak
+        max_mb: 185
+        rate_mb_per_s: 2
+    - id: EXP-102
+      split: cascade
+      fault:
+        service: payments
+        type: crash
+    - id: EXP-103
+      split: tuning
+      fault:
+        service: inventory
+        type: cpu_hog
+        cores: 3
+    - id: EXP-104
+      split: single
+      fault:
+        service: gateway
+        type: crash
+    - id: EXP-105
+      split: cascade
+      fault:
+        service: inventory
+        type: db_slow
+        latency_ms: 250
+    - id: EXP-106
+      split: single
+      fault:
+        service: payments
+        type: cpu_hog
+        cores: 3
+    - id: EXP-107
+      split: cascade
+      fault:
+        service: payments
+        type: db_pool_exhaustion
+        held_conns: 10
+    - id: EXP-108
+      split: single
+      fault:
+        service: gateway
+        type: crash
+    - id: EXP-109
+      split: single
+      fault:
+        service: orders
+        type: high_latency
+        latency_ms: 650
+    - id: EXP-110
+      split: single
+      fault:
+        service: inventory
+        type: db_slow
+        latency_ms: 50
+    - id: EXP-111
+      split: single
+      fault:
+        service: orders
+        type: error_rate
+        rate: 0.53
+        status: 500
+    - id: EXP-112
+      split: single
+      fault:
+        service: gateway
+        type: high_latency
+        latency_ms: 500
+    - id: EXP-113
+      split: single
+      fault:
+        service: orders
+        type: high_latency
+        latency_ms: 900
+    - id: EXP-114
+      split: single
+      fault:
+        service: inventory
+        type: db_slow
+        latency_ms: 100
+    - id: EXP-115
+      split: tuning
+      fault:
+        service: payments
+        type: cpu_hog
+        cores: 3
+    - id: EXP-116
+      split: tuning
+      fault:
+        service: payments
+        type: db_slow
+        latency_ms: 100
+    - id: EXP-117
+      split: cascade
+      fault:
+        service: payments
+        type: db_pool_exhaustion
+        held_conns: 10
+    - id: EXP-118
+      split: single
+      fault:
+        service: inventory
+        type: db_slow
+        latency_ms: 100
+    - id: EXP-119
+      split: single
+      fault:
+        service: payments
+        type: error_rate
+        rate: 0.43
+        status: 500
+    - id: EXP-120
+      split: tuning
+      fault:
+        service: payments
+        type: crash
+    - id: EXP-121
+      split: single
+      fault:
+        service: payments
+        type: db_slow
+        latency_ms: 100
+    - id: EXP-122
+      split: single
+      fault:
+        service: payments
+        type: crash
+    - id: EXP-123
+      split: single
+      fault:
+        service: payments
+        type: crash
+    - id: EXP-124
+      split: single
+      fault:
+        service: orders
+        type: cpu_hog
+        cores: 3
+    - id: EXP-125
+      split: single
+      fault:
+        service: payments
+        type: high_latency
+        latency_ms: 300
+    - id: EXP-126
+      split: cascade
+      fault:
+        service: inventory
+        type: crash
+    - id: EXP-127
+      split: single
+      fault:
+        service: orders
+        type: db_slow
+        latency_ms: 100
+    - id: EXP-128
+      split: tuning
+      fault:
+        service: payments
+        type: db_pool_exhaustion
+        held_conns: 10
+    - id: EXP-129
+      split: tuning
+      fault:
+        service: inventory
+        type: crash
+    - id: EXP-130
+      split: single
+      fault:
+        service: payments
+        type: error_rate
+        rate: 0.39
+        status: 500
+    - id: EXP-131
+      split: tuning
+      fault:
+        service: gateway
+        type: cpu_hog
+        cores: 3
+    - id: EXP-132
+      split: tuning
+      fault:
+        service: orders
+        type: high_latency
+        latency_ms: 1150
+    - id: EXP-133
+      split: single
+      fault:
+        service: payments
+        type: db_pool_exhaustion
+        held_conns: 10
+    - id: EXP-134
+      split: single
+      fault:
+        service: gateway
+        type: error_rate
+        rate: 0.53
+        status: 503
+    - id: EXP-135
+      split: single
+      fault:
+        service: payments
+        type: cpu_hog
+        cores: 3
+    - id: EXP-136
+      split: single
+      fault:
+        service: gateway
+        type: crash
+    - id: EXP-137
+      split: single
+      fault:
+        service: orders
+        type: memory_leak
+        max_mb: 185
+        rate_mb_per_s: 2
+    - id: EXP-138
+      split: tuning
+      fault:
+        service: gateway
+        type: memory_leak
+        max_mb: 185
+        rate_mb_per_s: 2
+    - id: EXP-139
+      split: tuning
+      fault:
+        service: payments
+        type: db_pool_exhaustion
+        held_conns: 10
+    - id: EXP-140
+      split: single
+      fault:
+        service: orders
+        type: db_pool_exhaustion
+        held_conns: 10
+    - id: EXP-141
+      split: cascade
+      fault:
+        service: inventory
+        type: error_rate
+        rate: 0.66
+        status: 503
+    - id: EXP-142
+      split: cascade
+      fault:
+        service: payments
+        type: high_latency
+        latency_ms: 1800
+    - id: EXP-143
+      split: single
+      fault:
+        service: orders
+        type: db_pool_exhaustion
+        held_conns: 10
+    - id: EXP-144
+      split: single
+      fault:
+        service: orders
+        type: memory_leak
+        max_mb: 185
+        rate_mb_per_s: 2
+    - id: EXP-145
+      split: cascade
+      fault:
+        service: payments
+        type: high_latency
+        latency_ms: 1800
+    - id: EXP-146
+      split: single
+      fault:
+        service: payments
+        type: crash
+    - id: EXP-147
+      split: cascade
+      fault:
+        service: inventory
+        type: high_latency
+        latency_ms: 1950
+    - id: EXP-148
+      split: single
+      fault:
+        service: payments
+        type: crash
+    - id: EXP-149
+      split: cascade
+      fault:
+        service: payments
+        type: error_rate
+        rate: 0.68
+        status: 503
+    - id: EXP-150
+      split: cascade
+      fault:
+        service: payments
+        type: error_rate
+        rate: 0.7
+        status: 500
+    - id: EXP-151
+      split: single
+      fault:
+        service: orders
+        type: memory_leak
+        max_mb: 185
+        rate_mb_per_s: 2
+    - id: EXP-152
+      split: single
+      fault:
+        service: gateway
+        type: memory_leak
+        max_mb: 185
+        rate_mb_per_s: 2
+    - id: EXP-153
+      split: single
+      fault:
+        service: inventory
+        type: memory_leak
+        max_mb: 185
+        rate_mb_per_s: 2
+    - id: EXP-154
+      split: single
+      fault:
+        service: orders
+        type: error_rate
+        rate: 0.49
+        status: 503
+    - id: EXP-155
+      split: tuning
+      fault:
+        service: inventory
+        type: error_rate
+        rate: 0.54
+        status: 500
+    - id: EXP-156
+      split: cascade
+      fault:
+        service: payments
+        type: high_latency
+        latency_ms: 2900
+    - id: EXP-157
+      split: single
+      fault:
+        service: orders
+        type: high_latency
+        latency_ms: 400
+    - id: EXP-158
+      split: tuning
+      fault:
+        service: inventory
+        type: db_pool_exhaustion
+        held_conns: 10
+    - id: EXP-159
+      split: tuning
+      fault:
+        service: inventory
+        type: high_latency
+        latency_ms: 1050
+    - id: EXP-160
+      split: tuning
+      fault:
+        service: orders
+        type: crash
+    - id: EXP-161
+      split: single
+      fault:
+        service: orders
+        type: crash
+    - id: EXP-162
+      split: cascade
+      fault:
+        service: payments
+        type: crash
+    - id: EXP-163
+      split: cascade
+      fault:
+        service: inventory
+        type: crash
+    - id: EXP-164
+      split: single
+      fault:
+        service: orders
+        type: db_slow
+        latency_ms: 50
+    - id: EXP-165
+      split: single
+      fault:
+        service: payments
+        type: db_slow
+        latency_ms: 50
+    - id: EXP-166
+      split: tuning
+      fault:
+        service: gateway
+        type: crash
+    - id: EXP-167
+      split: single
+      fault:
+        service: gateway
+        type: error_rate
+        rate: 0.41
+        status: 503
+    - id: EXP-168
+      split: cascade
+      fault:
+        service: inventory
+        type: high_latency
+        latency_ms: 2850
+    - id: EXP-169
+      split: single
+      fault:
+        service: gateway
+        type: high_latency
+        latency_ms: 550
+    - id: EXP-170
+      split: single
+      fault:
+        service: orders
+        type: error_rate
+        rate: 0.49
+        status: 500

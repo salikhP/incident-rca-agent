@@ -72,6 +72,7 @@ class GroundTruth:
     # record_ids of reference evidence, if the team decides to label them.
     # Empty = not labeled, so evidence recall cannot be computed.
     evidence_records: tuple[str, ...] = ()
+    metric_evidence: tuple[dict[str, Any], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -98,6 +99,7 @@ def ground_truth_from_store(row: dict[str, Any]) -> tuple[str, GroundTruth]:
         fault_start=row.get("fault_start"),
         fault_end=row.get("fault_end"),
         evidence_records=_as_tuple(row.get("evidence_records")),
+        metric_evidence=tuple(row.get("metric_evidence") or []),
     )
     _check_service(gt.root_cause_service, exp)
     _check_fault_type(gt.fault_type, exp)

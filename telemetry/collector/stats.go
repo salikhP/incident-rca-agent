@@ -6,6 +6,7 @@ import (
 	"math"
 	"os"
 	"os/exec"
+	"sort"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -81,8 +82,13 @@ type StatsCollector struct {
 func (c *StatsCollector) Run(ctx context.Context) {
 	for ctx.Err() == nil {
 		began := time.Now()
-		out, err := exec.CommandContext(ctx, c.Docker, "stats", "--no-stream", "--format",
-			"{{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}").Output()
+		names := make([]string, 0, len(c.Containers))
+		for name := range c.Containers {
+			names = append(names, name)
+		}
+		sort.Strings(names)
+		args := append([]string{"stats", "--no-stream", "--format", "{{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}"}, names...)
+		out, err := exec.CommandContext(ctx, c.Docker, args...).Output()
 		if ctx.Err() != nil {
 			return
 		}

@@ -156,6 +156,8 @@ func run() int {
 
 	runCtx, stopRun := context.WithCancel(context.Background())  // скрейп и docker stats
 	logCtx, stopLogs := context.WithCancel(context.Background()) // docker logs
+	defer stopRun()
+	defer stopLogs()
 	var runWG, logWG sync.WaitGroup
 
 	followers := map[string]*LogFollower{}
@@ -191,6 +193,17 @@ func run() int {
 
 	sig := make(chan os.Signal, 2)
 	signal.Notify(sig, syscall.SIGTERM, syscall.SIGINT)
+	ready, _ := json.Marshal(map[string]any{"experiment_id": *exp, "pid": os.Getpid(), "started_at": started.Format(time.RFC3339Nano)})
+	readyPath := filepath.Join(dir, "collector_ready.json")
+	if err := os.WriteFile(readyPath+".tmp", ready, 0o644); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	if err := os.Rename(readyPath+".tmp", readyPath); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	defer os.Remove(readyPath)
 	got := <-sig
 	fmt.Fprintf(os.Stderr, "collector: %v, stopping\n", got)
 	go func() { // второй сигнал: немедленный выход

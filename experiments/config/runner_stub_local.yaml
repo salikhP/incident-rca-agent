@@ -1,0 +1,24 @@
+# Runner против стенда-заглушки БЕЗ Docker: go run ./cmd/stubstand -all -logs /tmp/stub-logs
+# crash делается через управляющий порт заглушки. Collector здесь — stubcollector.
+
+stand:
+  services:
+    gateway: http://127.0.0.1:8080
+    orders: http://127.0.0.1:8081
+    inventory: http://127.0.0.1:8082
+    payments: http://127.0.0.1:8083
+
+fault:
+  kill_cmd: [curl, -sf, -X, POST, "http://127.0.0.1:8090/kill/{service}"]
+  start_cmd: [curl, -sf, -X, POST, "http://127.0.0.1:8090/start/{service}"]
+
+collector:
+  cmd: [go, run, ./cmd/stubcollector, --experiment-id, "{id}", --out, /tmp/stub-data/raw/, --files, /tmp/stub-logs]
+  tail_s: 2
+
+output:
+  ground_truth_dir: /tmp/stub-data/private/ground_truth
+  runs_dir: /tmp/stub-data/private/runs
+  raw_dir: /tmp/stub-data/raw
+
+pause_between_s: 1

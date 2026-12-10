@@ -1,0 +1,45 @@
+# Настройки experiment runner для настоящего стенда (контракт Testbed v0, Алижан).
+# Пути в output считаются от папки этого файла; команды выполняются из папки,
+# где запущен exprun (experiments/).
+
+stand:
+  services:
+    gateway: http://localhost:8080
+    orders: http://localhost:8081
+    inventory: http://localhost:8082
+    payments: http://localhost:8083
+  ready_path: /health/ready
+  ready_timeout_s: 60
+  reset_path: /internal/reset
+
+fault:
+  faults_path: /internal/faults
+  expiry_margin_s: 5            # duration_s = длительность сбоя + запас; снимаем сами через DELETE
+  container: "{service}"        # имя контейнера = имя сервиса (контракт)
+  kill_cmd: [docker, kill, "{container}"]
+  start_cmd: [docker, start, "{container}"]
+
+load:
+  weights: {get_product: 5, create_order: 3, get_order: 2}
+  product_ids: 1000             # seed: product_id 1..1000
+  user_ids: 500                 # seed: user_id 1..500
+  max_items: 3
+  max_qty: 3
+  timeout_ms: 10000
+  max_inflight: 300
+
+collector:
+  # Collector Даулета (сборка: cd telemetry/collector && go build -o collector .).
+  # Запускается после ready, останавливается SIGTERM после recovery.
+  # --overwrite: при повторе упавшего эксперимента (-resume) старые сырые данные перезаписываются.
+  cmd: [../telemetry/collector/collector, --experiment-id, "{id}", --out, ../telemetry/data_real/raw/, --overwrite]
+  tail_s: 2
+  require_report: true
+  startup_timeout_s: 20
+
+output:
+  ground_truth_dir: ../../telemetry/data_real/private/ground_truth
+  runs_dir: ../../telemetry/data_real/private/runs
+  raw_dir: ../../telemetry/data_real/raw      # отсюда размечаются evidence_records
+
+pause_between_s: 1

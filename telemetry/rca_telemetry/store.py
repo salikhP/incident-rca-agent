@@ -295,6 +295,8 @@ class GroundTruthStore(Telemetry):
             raise KeyError(experiment_id)
         r = self._clean(dict(zip(cols, rows[0])))
         r["evidence_records"] = list(r.get("evidence_records") or [])
+        m = r.get("metric_evidence") or []
+        r["metric_evidence"] = json.loads(m) if isinstance(m, str) else m
         r["fault_params"] = json.loads(r["fault_params"]) if isinstance(r.get("fault_params"), str) else r.get("fault_params")
         return r
 

@@ -2,6 +2,11 @@
 
 Four Go services and postgres for fault-injection experiments. Contracts: "RCA Bench — контракты между компонентами v0".
 
+For isolated parallel stands use `../experiments/MULTISTAND.md`. Compose accepts
+`CONTAINER_PREFIX`, `NETWORK_NAME`, `POSTGRES_CONTAINER`, and the four
+`GATEWAY_PORT`, `ORDERS_PORT`, `INVENTORY_PORT`, `PAYMENTS_PORT` variables.
+Ports bind to localhost; defaults preserve the original single-stand names.
+
 | Service | Port | Calls | Database |
 |---|---|---|---|
 | gateway | 8080 | orders, inventory | — |

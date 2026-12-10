@@ -170,3 +170,15 @@ def test_metric_evidence_with_window(mock_items, mock_stores):
     ]
     res = score_evidence(store, it.incident.id, [c for c, _ in cases], gt)
     assert [c["valid"] for c in res["checks"]] == [ok for _, ok in cases], res["checks"]
+
+
+def test_metric_reference_can_be_recalled():
+    from rca_eval.contracts import Evidence,GroundTruth
+    from rca_eval.evidence import score_evidence
+    class Store:
+        def check_metric_evidence(self,*args,**kwargs):return {'exists':True,'value_ok':True}
+    ref={'service':'inventory','metric':'container_cpu_percent','timestamp':'2026-12-07T10:00:15.000Z','labels':{},'value':95}
+    gt=GroundTruth(root_cause_service='inventory',fault_type='cpu_hog',fault_start='2026-12-07T10:00:10.000Z',fault_end='2026-12-07T10:00:20.000Z',metric_evidence=(ref,))
+    ev=Evidence(source='metric',**ref)
+    score=score_evidence(Store(),'EXP-001',[ev],gt)
+    assert score['recall']==1 and score['n_reference_hit']==1

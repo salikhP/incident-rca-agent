@@ -101,8 +101,8 @@ def test_window_padding_ranges(tmp_path):
     build_method_db(d)
     f = lambda x: dt.datetime.strptime(x, "%Y-%m-%dT%H:%M:%S.%fZ")
     gt, w = GroundTruthStore(d).get_ground_truth("EXP-001"), Telemetry(d).get_window("EXP-001")
-    assert 45 <= (f(gt["fault_start"]) - f(w["from"])).total_seconds() <= 75
-    assert 20 <= (f(w["to"]) - f(gt["fault_end"])).total_seconds() <= 40
+    assert 20 <= (f(gt["fault_start"]) - f(w["from"])).total_seconds() <= 28
+    assert 5 <= (f(w["to"]) - f(gt["fault_end"])).total_seconds() <= 12
 
 
 def test_methods_cannot_read_ground_truth_via_sql(data):

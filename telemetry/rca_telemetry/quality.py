@@ -107,6 +107,13 @@ def run_checks(data_dir, min_records=0):
     n_ev = one("SELECT coalesce(sum(len(evidence_records)), 0) FROM exp")
     add("evidence_records ссылаются на существующие записи", not bad_ev, "всего эталонных записей: %d, битых: %d %s" % (n_ev, len(bad_ev), bad_ev[:3]))
 
+    from pathlib import Path
+    import json
+    manifest = Path(data_dir) / "private/manifest.json"
+    if manifest.exists():
+        from .dataset import validate_dataset
+        result = validate_dataset(data_dir, set(json.loads(manifest.read_text())["expected_ids"]))
+        add("полнота и пригодность по manifest", result["ok"], str(result))
     per_exp = con.execute("""SELECT experiment_id, count(*) AS n FROM logs GROUP BY 1 ORDER BY 1""").fetchall()
     return checks, {"logs": n_logs, "metrics": n_metrics, "experiments": n_exp,
                     "logs_per_experiment_min": min((n for _, n in per_exp), default=0),

@@ -1,0 +1,100 @@
+# Integration pilot only; never merge into the final 170-incident dataset.
+version: 2
+seed: 7
+defaults:
+  load:
+    rps: 20
+  duration:
+    warmup: 30
+    fault: 30
+    recovery: 15
+experiments:
+- id: PILOT-001
+  split: cascade
+  fault:
+    service: payments
+    type: error_rate
+    rate: 0.68
+    status: 503
+- id: PILOT-002
+  split: single
+  fault:
+    service: gateway
+    type: crash
+- id: PILOT-003
+  split: cascade
+  fault:
+    service: inventory
+    type: high_latency
+    latency_ms: 2950
+- id: PILOT-004
+  split: single
+  fault:
+    service: payments
+    type: error_rate
+    rate: 0.57
+    status: 503
+- id: PILOT-005
+  split: single
+  fault:
+    service: orders
+    type: db_pool_exhaustion
+    held_conns: 10
+- id: PILOT-006
+  split: cascade
+  fault:
+    service: inventory
+    type: crash
+- id: PILOT-007
+  split: single
+  fault:
+    service: inventory
+    type: memory_leak
+    max_mb: 185
+    rate_mb_per_s: 2
+  duration:
+    warmup: 30
+    fault: 60
+    recovery: 15
+- id: PILOT-008
+  split: cascade
+  fault:
+    service: payments
+    type: db_pool_exhaustion
+    held_conns: 10
+- id: PILOT-009
+  split: cascade
+  fault:
+    service: payments
+    type: db_slow
+    latency_ms: 300
+- id: PILOT-010
+  split: single
+  fault:
+    service: inventory
+    type: high_latency
+    latency_ms: 1100
+- id: PILOT-011
+  split: single
+  fault:
+    service: payments
+    type: db_slow
+    latency_ms: 50
+- id: PILOT-012
+  split: single
+  fault:
+    service: orders
+    type: cpu_hog
+    cores: 3
+- id: PILOT-013
+  split: cascade
+  fault:
+    service: inventory
+    type: db_slow
+    latency_ms: 300
+- id: PILOT-014
+  split: cascade
+  fault:
+    service: payments
+    type: high_latency
+    latency_ms: 2550

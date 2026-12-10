@@ -125,10 +125,25 @@ def score_evidence(store: Any, exp: str, evidence: list[Evidence], gt: GroundTru
         "recall": None,
         "checks": checks,
     }
-    if gt.evidence_records:
+    if gt.evidence_records or gt.metric_evidence:
         cited_ok = {ev.record_id for ev, c in zip(evidence, checks) if c["valid"] and ev.record_id}
-        hit = len(cited_ok & set(gt.evidence_records))
-        out.update(n_reference=len(gt.evidence_records), n_reference_hit=hit,
+        log_hits = len(cited_ok & set(gt.evidence_records))
+        metric_hits = 0
+        for ref in gt.metric_evidence:
+            for ev, check in zip(evidence, checks):
+                if not check["valid"] or ev.source != "metric" or ev.service != ref["service"] or ev.metric != ref["metric"]:
+                    continue
+                if (ev.labels or {}) != ref.get("labels", {}):
+                    continue
+                stamp = _parse(ref["timestamp"])
+                bounds = _window_bounds(ev.window) if ev.window else None
+                matches = bounds and _parse(bounds[0]) <= stamp <= _parse(bounds[1])
+                if matches or (ev.timestamp and _parse(ev.timestamp) == stamp):
+                    metric_hits += 1
+                    break
+        hit = log_hits + metric_hits
+        n_reference = len(gt.evidence_records) + len(gt.metric_evidence)
+        out.update(n_reference=n_reference, n_reference_hit=hit,
                    hit=1 if hit else 0, recall=1.0 if hit else 0.0,
-                   recall_records=hit / len(gt.evidence_records))
+                   recall_records=hit / n_reference)
     return out

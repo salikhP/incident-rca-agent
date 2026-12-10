@@ -84,16 +84,17 @@ def convert(data_dir):
             """COPY (
                  SELECT experiment_id, split, root_cause_service, fault_type, affected_services,
                         fault_params, COALESCE(evidence_records, []::VARCHAR[]) AS evidence_records,
+                        COALESCE(metric_evidence, '[]'::JSON) AS metric_evidence,
                         strptime(warmup_start, '%s') AS warmup_start, strptime(fault_start, '%s') AS fault_start,
                         strptime(fault_end, '%s') AS fault_end, strptime(recovery_end, '%s') AS recovery_end
-                 FROM read_json('%s/*.json', format='auto', columns={'experiment_id':'VARCHAR','split':'VARCHAR','root_cause_service':'VARCHAR','fault_type':'VARCHAR','affected_services':'VARCHAR[]','fault_params':'JSON','evidence_records':'VARCHAR[]','warmup_start':'VARCHAR','fault_start':'VARCHAR','fault_end':'VARCHAR','recovery_end':'VARCHAR'})
+                 FROM read_json('%s/*.json', format='auto', columns={'experiment_id':'VARCHAR','split':'VARCHAR','root_cause_service':'VARCHAR','fault_type':'VARCHAR','affected_services':'VARCHAR[]','fault_params':'JSON','evidence_records':'VARCHAR[]','metric_evidence':'JSON','warmup_start':'VARCHAR','fault_start':'VARCHAR','fault_end':'VARCHAR','recovery_end':'VARCHAR'})
                  ORDER BY experiment_id
                ) TO '%s' (FORMAT PARQUET)"""
             % (TS_FMT, TS_FMT, TS_FMT, TS_FMT, private / "ground_truth", private / "experiments.parquet"))
     return done
 
 
-def build_method_db(data_dir, before_s=(45, 75), after_s=(20, 40)):
+def build_method_db(data_dir, before_s=(20, 28), after_s=(5, 12)):
     """Строит data/telemetry.duckdb для методов: только logs, metrics и windows.
 
     Ground truth в эту БД не попадает. Окно аномалии (windows) считается здесь один раз:
@@ -126,8 +127,8 @@ def build_method_db(data_dir, before_s=(45, 75), after_s=(20, 40)):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--data", default="data")
-    ap.add_argument("--window-before", default="45,75", help="запас до аномалии, с: мин,макс")
-    ap.add_argument("--window-after", default="20,40", help="запас после аномалии, с: мин,макс")
+    ap.add_argument("--window-before", default="20,28", help="запас до аномалии, с: мин,макс")
+    ap.add_argument("--window-after", default="5,12", help="запас после аномалии, с: мин,макс")
     a = ap.parse_args()
     done = convert(a.data)
     pair = lambda x: tuple(float(v) for v in x.split(","))

@@ -5,3 +5,5 @@ telemetry/data/raw/
 telemetry/data/telemetry.duckdb
 telemetry/data_real/
 telemetry/collector/collector
+telemetry/data_pilot/
+.idea/

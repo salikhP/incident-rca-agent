@@ -1,5 +1,13 @@
 # Схема телеметрии (v0, Telemetry & Data Pipeline)
 
+Для коротких фаз 30/60/15 стандартный запас окна теперь 20–28 с до сбоя и
+5–12 с после. Приватное поле `metric_evidence` содержит эталонные samples
+`{service, metric, timestamp, labels, value}` для CPU/memory, отдельно от
+логовых `evidence_records`. GroundTruthStore и evaluation поддерживают оба вида.
+При наличии `private/manifest.json` команда quality проверяет полный ожидаемый
+набор ID и отчёты каждого реального эксперимента. Подробности запуска:
+`../experiments/MULTISTAND.md`.
+
 ## Общее
 - `incident_id` = `experiment_id` (например `EXP-001`), везде одно имя.
 - Время: UTC, RFC 3339 с миллисекундами (`2026-12-07T10:15:30.123Z`).
@@ -66,7 +74,7 @@
 Время на входе: ISO-строка или datetime, на выходе ISO-строки.
 
 - `list_experiments()`, `services(experiment_id)`, `list_metrics(experiment_id, service=None)`
-- `get_window(experiment_id)` -> `{"from","to"}`: окно считается при конвертации (`convert --window-before 45,75 --window-after 20,40`): запас случайный, детерминированный по ID, обрезан по данным; точные границы сбоя методам недоступны
+- `get_window(experiment_id)` -> `{"from","to"}`: окно считается при конвертации (`convert --window-before 20,28 --window-after 5,12`): запас случайный, детерминированный по ID, обрезан по данным; точные границы сбоя методам недоступны
 - `get_logs(experiment_id, service, t_from, t_to, level, event, request_id, contains, outcome, min_status, limit=200)`
 - `count_logs(experiment_id, service, t_from, t_to, group_by)`: сводка перед чтением строк
 - `get_metrics(experiment_id, service, metric, labels, t_from, t_to, limit=1000)`

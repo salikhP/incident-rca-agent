@@ -15,7 +15,7 @@ x-go-env: &go-env
 services:
   postgres:
     image: postgres:17-alpine
-    container_name: ${POSTGRES_CONTAINER:-postgres}
+    container_name: ${POSTGRES_CONTAINER:-${CONTAINER_PREFIX:-}postgres}
     restart: "no"
     networks: [rca-net]
     environment:
@@ -37,8 +37,8 @@ services:
     <<: *go-service
     build: { context: ., args: { SERVICE: inventory } }
     image: rca-testbed/inventory
-    container_name: inventory
-    ports: ["8082:8082"]
+    container_name: ${CONTAINER_PREFIX:-}inventory
+    ports: ["127.0.0.1:${INVENTORY_PORT:-8082}:8082"]
     environment:
       <<: *go-env
       PORT: "8082"
@@ -50,8 +50,8 @@ services:
     <<: *go-service
     build: { context: ., args: { SERVICE: payments } }
     image: rca-testbed/payments
-    container_name: payments
-    ports: ["8083:8083"]
+    container_name: ${CONTAINER_PREFIX:-}payments
+    ports: ["127.0.0.1:${PAYMENTS_PORT:-8083}:8083"]
     environment:
       <<: *go-env
       PORT: "8083"
@@ -63,8 +63,8 @@ services:
     <<: *go-service
     build: { context: ., args: { SERVICE: orders } }
     image: rca-testbed/orders
-    container_name: orders
-    ports: ["8081:8081"]
+    container_name: ${CONTAINER_PREFIX:-}orders
+    ports: ["127.0.0.1:${ORDERS_PORT:-8081}:8081"]
     environment:
       <<: *go-env
       PORT: "8081"
@@ -80,8 +80,8 @@ services:
     <<: *go-service
     build: { context: ., args: { SERVICE: gateway } }
     image: rca-testbed/gateway
-    container_name: gateway
-    ports: ["8080:8080"]
+    container_name: ${CONTAINER_PREFIX:-}gateway
+    ports: ["127.0.0.1:${GATEWAY_PORT:-8080}:8080"]
     environment:
       <<: *go-env
       PORT: "8080"
@@ -93,4 +93,4 @@ services:
 
 networks:
   rca-net:
-    name: rca-net
+    name: ${NETWORK_NAME:-rca-net}

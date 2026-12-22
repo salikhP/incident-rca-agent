@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -21,11 +22,37 @@ from .methods import REGISTRY, Method
 from .metrics import summarize_by
 
 
-def build_methods(config: dict[str, Any], base_dir: str | Path = ".") -> list[Method]:
-    methods = []
+def selected_specs(config: dict[str, Any], only: list[str] | None = None) -> list[dict[str, Any]]:
+    """Enabled method specs from config. `only` (names from config) also turns on
+    methods that are disabled there, e.g. --methods agent."""
+    out = []
     for spec in config["methods"]:
-        if spec.get("enabled", True) is False:
-            continue
+        label = (spec.get("params") or {}).get("label", spec["name"])
+        if only is not None:
+            if spec["name"] in only or label in only:
+                out.append(spec)
+        elif spec.get("enabled", True) is not False:
+            out.append(spec)
+    return out
+
+
+def needs_openai_key(specs: list[dict[str, Any]]) -> list[str]:
+    """Names of selected methods that will call OpenAI (B2 provider openai, agent
+    with a non-dry profile)."""
+    names = []
+    for spec in specs:
+        params = spec.get("params") or {}
+        if spec["name"] == "llm" and params.get("provider", "anthropic") == "openai":
+            names.append("llm")
+        if spec["name"] == "agent" and params.get("profile", "gpt-mini") != "dry":
+            names.append(params.get("label", "agent"))
+    return names
+
+
+def build_methods(config: dict[str, Any], base_dir: str | Path = ".",
+                  only: list[str] | None = None) -> list[Method]:
+    methods = []
+    for spec in selected_specs(config, only):
         cls = REGISTRY.get(spec["name"])
         if cls is None:
             raise ValueError(f"unknown method {spec['name']!r}; known: {sorted(REGISTRY)}")
@@ -100,12 +127,56 @@ def score(method: Method, item: LabeledIncident,
     return row
 
 
-def evaluate(config: dict[str, Any], base_dir: str | Path = ".") -> tuple[list[dict], dict]:
+# Methods that cost money. Their answers are saved one file per incident, so
+# a stopped run (Ctrl+C, network) resumes without paying twice.
+PAID_METHODS = {"llm", "agent"}
+
+
+def run_cached(method: Method, item: LabeledIncident, cache_dir: Path | None
+               ) -> tuple[MethodResponse | None, str | None, bool]:
+    """run_one with a per-incident cache for paid methods. Crashes are not cached."""
+    f = None
+    if cache_dir is not None and (method.name in PAID_METHODS or type(method).name in PAID_METHODS):
+        f = cache_dir / method.name / f"{item.incident.id}.json"
+        if f.is_file():
+            resp = MethodResponse.from_dict(json.loads(f.read_text(encoding="utf-8")), method=method.name)
+            return resp, None, True
+    resp, err = run_one(method, item)
+    if f is not None and resp is not None:
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(json.dumps(resp.to_dict(), ensure_ascii=False, indent=1), encoding="utf-8")
+    return resp, err, False
+
+
+def _progress(i: int, n: int, method: Method, item: LabeledIncident,
+              resp: MethodResponse | None, err: str | None, cached: bool) -> None:
+    if resp is None:
+        what = f"ERROR {err}"
+    else:
+        what = (f"{resp.status:<15} {str(resp.root_cause_service):<10} "
+                f"${resp.usage.cost_usd or 0:.4f} {(resp.latency_ms or 0) / 1000:.1f}s")
+    print(f"[{method.name}] {i}/{n} {item.incident.id} ({item.split}) {what}"
+          f"{'  (из кэша)' if cached else ''}", flush=True)
+
+
+def evaluate(config: dict[str, Any], base_dir: str | Path = ".", incidents: list[str] | None = None,
+             methods: list[str] | None = None, cache_dir: str | Path | None = None,
+             progress: bool = False) -> tuple[list[dict], dict]:
     stores = open_stores(config, base_dir)
     items = load_incidents(config, base_dir, stores=stores)
+    if incidents:
+        items = [it for it in items if it.incident.id in set(incidents)]
     grace_s = (config.get("evidence") or {}).get("grace_s", DEFAULT_GRACE_S)
-    rows = [score(m, it, *run_one(m, it), store=stores[0], grace_s=grace_s)
-            for m in build_methods(config, base_dir) for it in items]
+    cache = Path(cache_dir) if cache_dir else None
+    rows = []
+    for m in build_methods(config, base_dir, only=methods):
+        for i, it in enumerate(items, 1):
+            resp, err, cached = run_cached(m, it, cache)
+            if progress and (m.name in PAID_METHODS or type(m).name in PAID_METHODS):
+                _progress(i, len(items), m, it, resp, err, cached)
+            elif progress and i == len(items):
+                print(f"[{m.name}] готово: {len(items)} инцидентов", flush=True)
+            rows.append(score(m, it, resp, err, store=stores[0], grace_s=grace_s))
     return rows, summarize_by(rows)
 
 
@@ -143,13 +214,33 @@ def main(argv: list[str] | None = None) -> Path:
                    help="override data.mode from the config")
     p.add_argument("--no-report", action="store_true",
                    help="skip CSV tables and PNG charts (results/<run>/report/)")
+    p.add_argument("--splits", nargs="+", help="only these splits, e.g. single cascade")
+    p.add_argument("--incidents", nargs="+", help="only these incidents, e.g. EXP-031 EXP-140")
+    p.add_argument("--methods", nargs="+",
+                   help="only these methods (by name in config), also if disabled there")
+    p.add_argument("--rules", help="rules file for B1, e.g. rules/b1_rules_tuned.yaml")
+    p.add_argument("--no-cache", action="store_true",
+                   help="ask paid methods (llm, agent) again instead of reusing results/cache/")
     a = p.parse_args(argv)
     cfg_path = Path(a.config)
     config = yaml.safe_load(cfg_path.read_text())
     if a.mode:
         config["data"]["mode"] = a.mode
+    if a.splits:
+        config["data"]["splits"] = a.splits
+    if a.rules:
+        for spec in config["methods"]:
+            if spec["name"] == "rules":
+                spec.setdefault("params", {})["rules_path"] = a.rules
+    paid = needs_openai_key(selected_specs(config, a.methods))
+    if paid and not os.environ.get("OPENAI_API_KEY"):
+        raise SystemExit(f"Нет ключа OpenAI, а методы {', '.join(paid)} его требуют.\n"
+                         "Выполните в этом же окне терминала: export OPENAI_API_KEY='sk-...'\n"
+                         "или запустите без них: --methods random rules baro")
     base = cfg_path.parent
-    rows, metrics = evaluate(config, base)
+    cache = None if a.no_cache else base / config.get("output_dir", "results") / "cache" / config["data"]["mode"]
+    rows, metrics = evaluate(config, base, incidents=a.incidents, methods=a.methods,
+                             cache_dir=cache, progress=True)
     out = write_results(rows, metrics, config, base / config.get("output_dir", "results"))
     print_table(metrics)
     if not a.no_report:

@@ -6,6 +6,8 @@ with their record_id) and must answer in the contract-1 format. Unlike the
 agent, it cannot query telemetry itself: everything it sees is in the prompt.
 
 Provider and model come from config.yaml. Providers:
+- "openai": OpenAI Responses API (`pip install openai`, OPENAI_API_KEY); the
+  same model and reasoning effort as Fazil's agent (agent/config.yaml).
 - "anthropic": Claude through the official SDK (`pip install anthropic`).
   Credentials: `ant auth login`, or the ANTHROPIC_API_KEY environment variable.
 - "mock": no network, deterministic answer; for tests and dry runs.
@@ -172,6 +174,42 @@ class AnthropicClient:
         return Completion(text, u.input_tokens, u.output_tokens, getattr(response, "model", self.model))
 
 
+class OpenAIClient:
+    """OpenAI via the official SDK and the Responses API (same as Fazil's agent),
+    JSON answer enforced with a strict json_schema. Key: OPENAI_API_KEY."""
+
+    def __init__(self, model: str, max_tokens: int = 8000, effort: str | None = "low",
+                 fallbacks: bool = False) -> None:
+        try:
+            import openai
+        except ImportError as e:
+            raise ImportError("B2 with provider 'openai' needs: pip install openai") from e
+        self.openai = openai
+        self.client = openai.OpenAI()  # OPENAI_API_KEY
+        self.model, self.max_tokens, self.effort = model, max_tokens, effort
+
+    def complete(self, system: str, user: str, schema: dict[str, Any]) -> Completion:
+        kw: dict[str, Any] = dict(
+            model=self.model, instructions=system, input=[{"role": "user", "content": user}],
+            max_output_tokens=self.max_tokens, store=False,
+            text={"format": {"type": "json_schema", "name": "rca_answer", "schema": schema,
+                             "strict": True}})
+        if self.effort:
+            kw["reasoning"] = {"effort": self.effort}
+        try:
+            r = self.client.responses.create(**kw)
+        except self.openai.APITimeoutError as e:
+            raise LLMFailure("timeout", str(e)) from e
+        u = r.usage
+        tin, tout = (u.input_tokens or 0) if u else 0, (u.output_tokens or 0) if u else 0
+        reason = getattr(getattr(r, "incomplete_details", None), "reason", None)
+        if r.status == "incomplete" and reason == "content_filter":
+            raise RuntimeError("model refused (content_filter)")
+        if r.status == "incomplete":
+            raise LLMFailure("budget_exceeded", f"answer cut off: {reason}", tin, tout)
+        return Completion(r.output_text or "", tin, tout, getattr(r, "model", None) or self.model)
+
+
 class MockClient:
     """No network. Blames the service with the most error/warn lines in the prompt
     and cites the first of its lines. Only for tests and dry runs."""
@@ -205,9 +243,11 @@ class MockClient:
 def make_client(provider: str, **kw: Any) -> LLMClient:
     if provider == "anthropic":
         return AnthropicClient(**kw)
+    if provider == "openai":
+        return OpenAIClient(**kw)
     if provider == "mock":
         return MockClient()
-    raise ValueError(f"unknown LLM provider {provider!r}; known: anthropic, mock")
+    raise ValueError(f"unknown LLM provider {provider!r}; known: openai, anthropic, mock")
 
 
 # ----------------------------------------------------------------- method
@@ -278,4 +318,4 @@ class LLMBaseline(Method):
                               details={"error": why, "prompt_chars": len(prompt)})
 
 
-__all__ = ["LLMBaseline", "LLMFailure", "MockClient", "AnthropicClient", "build_prompt"]
+__all__ = ["LLMBaseline", "LLMFailure", "MockClient", "AnthropicClient", "OpenAIClient", "build_prompt"]

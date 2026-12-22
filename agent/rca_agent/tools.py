@@ -50,9 +50,10 @@ class Toolbox:
         self.window = window or telemetry.get_window(incident_id)
         self.w_from, self.w_to = parse_ts(self.window["from"]), parse_ts(self.window["to"])
         dur = (self.w_to - self.w_from).total_seconds()
-        # The window starts 45-75 s before the fault, so its first part is normal
-        # operation. Short (mock) windows: take a quarter instead.
-        self.baseline_s = min(30.0, 0.25 * dur)
+        # The window starts 20-28 s before the fault (final data: convert
+        # --window-before 20,28), so its first 15 s are always normal operation,
+        # the same reference as B1/B2. Short (mock) windows: take a quarter instead.
+        self.baseline_s = min(15.0, 0.25 * dur)
         self.calls = 0
         self._handlers: dict[str, Callable[..., Any]] = {
             "get_incident_window": self.get_incident_window,

@@ -6,6 +6,8 @@ list of allowed values changes, edit it in this file only.
 """
 from __future__ import annotations
 
+import json
+
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
@@ -99,11 +101,19 @@ def ground_truth_from_store(row: dict[str, Any]) -> tuple[str, GroundTruth]:
         fault_start=row.get("fault_start"),
         fault_end=row.get("fault_end"),
         evidence_records=_as_tuple(row.get("evidence_records")),
-        metric_evidence=tuple(row.get("metric_evidence") or []),
+        metric_evidence=_as_metric_refs(row.get("metric_evidence")),
     )
     _check_service(gt.root_cause_service, exp)
     _check_fault_type(gt.fault_type, exp)
     return row["split"], gt
+
+
+def _as_metric_refs(value: Any) -> tuple[dict[str, Any], ...]:
+    """metric_evidence may come as a list of dicts or as a JSON string (older
+    rca_telemetry returns the Parquet JSON column as text). Non-dict items are dropped."""
+    if isinstance(value, str):
+        value = json.loads(value) if value.strip() else []
+    return tuple(v for v in (value or []) if isinstance(v, dict))
 
 
 def _as_tuple(value: Any) -> tuple[str, ...]:

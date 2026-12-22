@@ -3,7 +3,7 @@ from .random_baseline import RandomBaseline
 from .rule_baseline import RuleBaseline
 from .baro_baseline import BaroBaseline
 from .llm_baseline import LLMBaseline
-from .agent_method import AgentMethod
+from .agent_method import AgentMethod, MultiAgentMethod
 
 # Name in config -> class.
 REGISTRY: dict[str, type[Method]] = {
@@ -12,6 +12,8 @@ REGISTRY: dict[str, type[Method]] = {
     BaroBaseline.name: BaroBaseline,
     LLMBaseline.name: LLMBaseline,
     AgentMethod.name: AgentMethod,
+    MultiAgentMethod.name: MultiAgentMethod,
 }
 
-__all__ = ["Method", "RandomBaseline", "RuleBaseline", "BaroBaseline", "LLMBaseline", "AgentMethod", "REGISTRY"]
+__all__ = ["Method", "RandomBaseline", "RuleBaseline", "BaroBaseline", "LLMBaseline", "AgentMethod",
+           "MultiAgentMethod", "REGISTRY"]

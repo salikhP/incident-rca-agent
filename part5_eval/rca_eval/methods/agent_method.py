@@ -3,7 +3,7 @@
 The agent package lives in ../agent (found automatically, like telemetry/).
 Params in config.yaml:
     profile:      profile name from agent/config.yaml (gpt-mini, dry)
-    label:        method name in results (default "agent"); use different labels
+    label:        method name in results (default: the method's name); use different labels
                   to compare several models in one run
     agent_dir:    path to the agent folder (default: auto)
     limits:       optional overrides of agent/config.yaml limits
@@ -40,15 +40,28 @@ class AgentMethod(Method):
         _, self.config = cli.load_config(adir / "config.yaml", profile)
         for k, v in (limits or {}).items():
             setattr(self.config, k, v)
-        self.name = label or "agent"
+        self.name = label or type(self).name
         self._agents: dict[int, Any] = {}
+
+    def _make_agent(self, telemetry: Any) -> Any:
+        from rca_agent import RCAAgent
+        return RCAAgent(telemetry, self.config)
 
     def diagnose(self, incident: Incident) -> MethodResponse:
         if incident.telemetry is None:
             raise ValueError(f"{incident.id}: the agent needs telemetry")
         key = id(incident.telemetry)
         if key not in self._agents:  # one agent (and SDK client) per Telemetry store
-            from rca_agent import RCAAgent
-            self._agents[key] = RCAAgent(incident.telemetry, self.config)
+            self._agents[key] = self._make_agent(incident.telemetry)
         resp = self._agents[key].diagnose(incident.id, incident.window)
         return MethodResponse.from_dict(resp, method=self.name)
+
+
+class MultiAgentMethod(AgentMethod):
+    """One agent per service plus a coordinator (agent/rca_agent/multi.py). Same params."""
+
+    name = "multi_agent"
+
+    def _make_agent(self, telemetry: Any) -> Any:
+        from rca_agent import MultiAgentRCA
+        return MultiAgentRCA(telemetry, self.config)

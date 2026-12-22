@@ -44,8 +44,8 @@ def needs_openai_key(specs: list[dict[str, Any]]) -> list[str]:
         params = spec.get("params") or {}
         if spec["name"] == "llm" and params.get("provider", "anthropic") == "openai":
             names.append("llm")
-        if spec["name"] == "agent" and params.get("profile", "gpt-mini") != "dry":
-            names.append(params.get("label", "agent"))
+        if spec["name"] in ("agent", "multi_agent") and params.get("profile", "gpt-mini") != "dry":
+            names.append(params.get("label", spec["name"]))
     return names
 
 
@@ -129,7 +129,7 @@ def score(method: Method, item: LabeledIncident,
 
 # Methods that cost money. Their answers are saved one file per incident, so
 # a stopped run (Ctrl+C, network) resumes without paying twice.
-PAID_METHODS = {"llm", "agent"}
+PAID_METHODS = {"llm", "agent", "multi_agent"}
 
 
 def run_cached(method: Method, item: LabeledIncident, cache_dir: Path | None
@@ -197,12 +197,12 @@ def write_results(rows: list[dict], metrics: dict, config: dict[str, Any],
 
 def print_table(metrics: dict) -> None:
     fmt = lambda x: "-" if x is None else f"{x:.3f}"  # noqa: E731
-    print(f"{'method':<10}{'split':<10}{'n':>4}{'top1':>8}{'top3':>7}{'fault_acc':>11}"
+    print(f"{'method':<12}{'split':<10}{'n':>4}{'top1':>8}{'top3':>7}{'fault_acc':>11}"
           f"{'ev_prec':>9}{'ev_rec':>8}{'lat_p50_ms':>12}{'cost_usd':>10}")
     for m, by in metrics.items():
         for s, v in by.items():
             lat = None if v["latency_ms"] is None else v["latency_ms"]["p50"]
-            print(f"{m:<10}{s:<10}{v['n']:>4}{v['top1']:>8.3f}{v['top3']:>7.3f}"
+            print(f"{m:<12}{s:<10}{v['n']:>4}{v['top1']:>8.3f}{v['top3']:>7.3f}"
                   f"{fmt(v['fault_type_accuracy']):>11}{fmt(v['evidence_precision']):>9}"
                   f"{fmt(v['evidence_recall']):>8}{fmt(lat):>12}{v['cost_usd']['total']:>10.4f}")
 

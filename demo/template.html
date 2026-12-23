@@ -11,6 +11,7 @@ select,button{font:inherit;font-size:16px;color:var(--text);background:var(--pan
 button{cursor:pointer}button.main{background:var(--cyan);border-color:var(--cyan);color:#0B0F17;font-weight:700;min-width:96px}
 button:disabled{opacity:.45;cursor:default}:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
 main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(420px,5fr) 7fr}
+#bar{display:flex;gap:14px}
 #left{padding:20px 28px;overflow:auto;border-right:1px solid var(--line)}
 #chat{padding:20px 28px;overflow:auto}
 svg{width:100%;max-height:46vh;display:block}
@@ -31,11 +32,20 @@ svg{width:100%;max-height:46vh;display:block}
 #answer.ok{border-color:var(--green)}#answer.bad{border-color:var(--red)}
 #answer h2{margin:0 0 4px;font-size:24px}#answer p{margin:6px 0;color:var(--soft);font-size:16px}
 #answer ul{margin:4px 0 0;padding-left:20px;color:var(--soft);font-size:15px}code{font:14px "JetBrains Mono",Menlo,Consolas,monospace;overflow-wrap:anywhere}
-@media(max-width:900px){body{height:auto}main{display:block}#left{border:0}}
+@media(max-width:900px){
+body{height:auto;font-size:16px;padding-bottom:76px}header{padding:14px 16px}h1{font-size:20px;width:100%}select{width:100%}
+main{display:flex;flex-direction:column}#left{display:contents}
+svg{order:1;position:sticky;top:0;z-index:1;background:var(--bg);max-height:none;height:min(38vh,300px);padding:8px;border-bottom:1px solid var(--line)}
+.node text{font-size:20px}.node .st{font-size:17px}
+#chat{order:2;overflow:visible;padding:16px}#answer{order:3;margin:0 16px 16px}
+.msg,#answer{scroll-margin:calc(min(38vh,300px) + 12px) 0 88px}
+#bar{position:fixed;left:0;right:0;bottom:0;z-index:2;gap:8px;padding:12px 16px;background:var(--bg);border-top:1px solid var(--line)}
+#bar button{flex:1;min-width:0;min-height:48px;padding:8px 4px;font-size:15px}.more{min-height:44px}
+}
 </style></head><body>
 <header><h1>Agents at work<small>Replay of saved runs from the final test. No model is called.</small></h1>
 <select id="pick" aria-label="Incident"></select>
-<button id="play" class="main">Play</button><button id="next">Next message</button><button id="all">Show all</button><button id="reset">Restart</button></header>
+<div id="bar"><button id="play" class="main">Play</button><button id="next">Next</button><button id="all">Show all</button><button id="reset">Restart</button></div></header>
 <main><section id="left"><svg viewBox="0 0 600 430" role="img" aria-label="Services and agents"><defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#64D2EA"/></marker></defs><g id="calls"></g><g id="lines"></g><g id="nodes"></g></svg><div id="answer" aria-live="polite"></div></section>
 <section id="chat" aria-label="Messages"></section></main>
 <script>
@@ -65,7 +75,8 @@ function finish(){$("lines").replaceChildren();document.querySelectorAll(".now")
   el("p","",(t.ok?"Correct. ":"Wrong. ")+"Injected fault: "+inc.truth.service+" / "+inc.truth.fault));
  if(inc.evidence.length){a.append(el("p","","Evidence, checked by code:"));const u=el("ul");for(const e of inc.evidence){const l=el("li","",e.service+": ");l.append(el("code","",e.quote||e.id),e.valid?" (valid)":" (not valid)");u.append(l)}a.append(u)}
  a.append(el("p","","Team: $"+t.cost.toFixed(3)+", "+t.seconds.toFixed(0)+" s"));
- const s=inc.single;if(s)a.append(el("p","","Single agent: "+s.service+" / "+s.fault+(s.ok?" (correct), $":" (wrong), $")+s.cost.toFixed(3)+", "+s.seconds.toFixed(0)+" s"))}
+ const s=inc.single;if(s)a.append(el("p","","Single agent: "+s.service+" / "+s.fault+(s.ok?" (correct), $":" (wrong), $")+s.cost.toFixed(3)+", "+s.seconds.toFixed(0)+" s"));
+ if(matchMedia("(max-width:900px)").matches)a.scrollIntoView({block:"start"})}
 function next(){if(step>inc.messages.length)return;
  if(step==inc.messages.length){step++;finish();stop();buttons();return}
  const m=inc.messages[step++];document.querySelectorAll(".now").forEach(e=>e.classList.remove("now"));

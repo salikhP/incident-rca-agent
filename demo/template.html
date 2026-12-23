@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RCA Bench: agents at work</title>
+<style>
+:root{--bg:#0B0F17;--panel:#131B28;--line:#36445A;--text:#E8EEF9;--soft:#B9C5D6;--dim:#96A4B8;--cyan:#64D2EA;--red:#FF8A7A;--amber:#F0C15C;--green:#7EDC8A}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:17px/1.5 Montserrat,"Avenir Next","Segoe UI",Arial,sans-serif;height:100vh;display:flex;flex-direction:column}
+header{padding:18px 28px;border-bottom:1px solid var(--line);display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+h1{font-size:22px;margin:0 auto 0 0}h1 small{display:block;font-size:14px;font-weight:400;color:var(--dim)}
+select,button{font:inherit;font-size:16px;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:9px 14px}
+button{cursor:pointer}button.main{background:var(--cyan);border-color:var(--cyan);color:#0B0F17;font-weight:700;min-width:96px}
+button:disabled{opacity:.45;cursor:default}:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(420px,5fr) 7fr}
+#bar{display:flex;gap:14px}
+#left{padding:20px 28px;overflow:auto;border-right:1px solid var(--line)}
+#chat{padding:20px 28px;overflow:auto}
+svg{width:100%;max-height:46vh;display:block}
+.call{stroke:var(--line);stroke-width:2;stroke-dasharray:4 6}
+.node rect{fill:var(--panel);stroke:var(--line);stroke-width:2;transition:.3s}
+.node text{fill:var(--text);text-anchor:middle;font-size:17px;font-weight:700}.node .st{font-size:13px;font-weight:400;fill:var(--dim)}
+.node.healthy rect{stroke:var(--green)}.node.victim rect{stroke:var(--amber)}.node.own_fault rect{stroke:var(--red);fill:#35201F}
+.node.healthy .st{fill:var(--green)}.node.victim .st{fill:var(--amber)}.node.own_fault .st{fill:var(--red)}
+.msgline{stroke:var(--cyan);stroke-width:4;marker-end:url(#a)}
+.phase{color:var(--cyan);font-weight:700;margin:22px 0 10px}.phase:first-child{margin-top:0}
+.msg{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin:0 0 12px;max-width:860px}
+.msg.now{border-color:var(--cyan)}
+.who{font-weight:700}.badge{font-size:14px;margin-left:10px;color:var(--dim)}
+.badge.own_fault{color:var(--red)}.badge.victim{color:var(--amber)}.badge.healthy{color:var(--green)}
+.txt{color:var(--soft);margin:4px 0 0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.open .txt{display:block}.more{background:none;border:0;padding:4px 0 0;color:var(--cyan);font-size:14px}
+#answer{border:2px solid var(--line);border-radius:12px;padding:16px 18px;margin-top:14px}
+#answer.ok{border-color:var(--green)}#answer.bad{border-color:var(--red)}
+#answer h2{margin:0 0 4px;font-size:24px}#answer p{margin:6px 0;color:var(--soft);font-size:16px}
+#answer ul{margin:4px 0 0;padding-left:20px;color:var(--soft);font-size:15px}code{font:14px "JetBrains Mono",Menlo,Consolas,monospace;overflow-wrap:anywhere}
+@media(max-width:900px){
+body{height:auto;font-size:16px;padding-bottom:76px}header{padding:14px 16px}h1{font-size:20px;width:100%}select{width:100%}
+main{display:flex;flex-direction:column}#left{display:contents}
+svg{order:1;position:sticky;top:0;z-index:1;background:var(--bg);max-height:none;height:min(38vh,300px);padding:8px;border-bottom:1px solid var(--line)}
+.node text{font-size:20px}.node .st{font-size:17px}
+#chat{order:2;overflow:visible;padding:16px}#answer{order:3;margin:0 16px 16px}
+.msg,#answer{scroll-margin:calc(min(38vh,300px) + 12px) 0 88px}
+#bar{position:fixed;left:0;right:0;bottom:0;z-index:2;gap:8px;padding:12px 16px;background:var(--bg);border-top:1px solid var(--line)}
+#bar button{flex:1;min-width:0;min-height:48px;padding:8px 4px;font-size:15px}.more{min-height:44px}
+}
+</style></head><body>
+<header><h1>Agents at work<small>Replay of saved runs from the final test. No model is called.</small></h1>
+<select id="pick" aria-label="Incident"></select>
+<div id="bar"><button id="play" class="main">Play</button><button id="next">Next</button><button id="all">Show all</button><button id="reset">Restart</button></div></header>
+<main><section id="left"><svg viewBox="0 0 600 430" role="img" aria-label="Services and agents"><defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#64D2EA"/></marker></defs><g id="calls"></g><g id="lines"></g><g id="nodes"></g></svg><div id="answer" aria-live="polite"></div></section>
+<section id="chat" aria-label="Messages"></section></main>
+<script>
+const DATA=__DATA__;
+const POS={coordinator:[300,40],gateway:[95,190],orders:[300,280],inventory:[505,190],payments:[505,380]};
+const CALLS=[["gateway","orders"],["gateway","inventory"],["orders","inventory"],["orders","payments"]];
+const STATE={healthy:"healthy",victim:"victim",own_fault:"my fault",not_my_fault:"not my fault"};
+const PHASE={report:"1. Reports to the coordinator",complaint:"2. Complaints, forwarded by code to the blamed service",reply:"3. Replies",question:"4. The coordinator asks a question"};
+const $=i=>document.getElementById(i),NS="http://www.w3.org/2000/svg";
+const el=(t,c,s)=>{const e=document.createElement(t);if(c)e.className=c;if(s!=null)e.textContent=s;return e};
+const sv=(t,a,p,s)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(s)e.textContent=s;p.append(e);return e};
+let inc,step=0,timer=null,phase="";
+for(const[a,b]of CALLS)sv("line",{class:"call",x1:POS[a][0],y1:POS[a][1],x2:POS[b][0],y2:POS[b][1]},$("calls"));
+const nodes={};
+for(const n in POS){const[x,y]=POS[n],g=sv("g",{class:"node"},$("nodes"));sv("rect",{x:x-80,y:y-32,width:160,height:64,rx:12},g);sv("text",{x,y:y-2},g,n);nodes[n]={g,st:sv("text",{x,y:y+18,class:"st"},g)}}
+function mark(n,s,t){nodes[n].g.setAttribute("class","node "+(s||""));nodes[n].st.textContent=t}
+function edge(a,b){const[x1,y1]=POS[a],[x2,y2]=POS[b],dx=x2-x1,dy=y2-y1,k=Math.min(86/Math.abs(dx||1e-9),38/Math.abs(dy||1e-9));
+ sv("line",{class:"msgline",x1:x1+dx*k,y1:y1+dy*k,x2:x2-dx*k,y2:y2-dy*k},$("lines"))}
+function stop(){clearInterval(timer);timer=null;$("play").textContent="Play"}
+function reset(){stop();step=0;phase="";$("chat").replaceChildren();$("lines").replaceChildren();
+ for(const n in nodes)mark(n,"",n=="coordinator"?"no logs or metrics":"waiting");
+ const a=$("answer");a.className="";a.replaceChildren(el("h2","",inc.id),el("p","","Which service failed first? Press Play."));buttons()}
+function buttons(){const end=step>inc.messages.length;for(const b of["play","next","all"])$(b).disabled=end}
+function finish(){$("lines").replaceChildren();document.querySelectorAll(".now").forEach(e=>e.classList.remove("now"));
+ const t=inc.team,a=$("answer");mark("coordinator","","decided");a.className=t.ok?"ok":"bad";
+ a.replaceChildren(el("h2","","Team answer: "+t.service+" / "+t.fault),
+  el("p","",(t.ok?"Correct. ":"Wrong. ")+"Injected fault: "+inc.truth.service+" / "+inc.truth.fault));
+ if(inc.evidence.length){a.append(el("p","","Evidence, checked by code:"));const u=el("ul");for(const e of inc.evidence){const l=el("li","",e.service+": ");l.append(el("code","",e.quote||e.id),e.valid?" (valid)":" (not valid)");u.append(l)}a.append(u)}
+ a.append(el("p","","Team: $"+t.cost.toFixed(3)+", "+t.seconds.toFixed(0)+" s"));
+ const s=inc.single;if(s)a.append(el("p","","Single agent: "+s.service+" / "+s.fault+(s.ok?" (correct), $":" (wrong), $")+s.cost.toFixed(3)+", "+s.seconds.toFixed(0)+" s"));
+ if(matchMedia("(max-width:900px)").matches)a.scrollIntoView({block:"start"})}
+function next(){if(step>inc.messages.length)return;
+ if(step==inc.messages.length){step++;finish();stop();buttons();return}
+ const m=inc.messages[step++];document.querySelectorAll(".now").forEach(e=>e.classList.remove("now"));
+ if(m.kind!=phase&&!(phase=="question"&&m.kind=="reply")){phase=m.kind;$("chat").append(el("div","phase",PHASE[phase]))}
+ const d=el("div","msg now"),h=el("div");h.append(el("span","who",m.from+" → "+m.to.join(", ")));
+ if(m.state)h.append(el("span","badge "+m.state,STATE[m.state]+(m.fault&&m.state=="own_fault"?": "+m.fault:"")));
+ const p=el("p","txt",m.text);d.append(h,p);$("chat").append(d);
+ if(p.scrollHeight>p.clientHeight+2){const b=el("button","more","Show full text");b.onclick=()=>{b.textContent=d.classList.toggle("open")?"Show less":"Show full text"};d.append(b)}
+ $("lines").replaceChildren();for(const t of m.to)if(POS[t]&&POS[m.from])edge(m.from,t);
+ if(m.kind=="report")mark(m.from,m.state,STATE[m.state]||m.state);
+ if(m.kind=="reply"&&m.state=="own_fault")mark(m.from,"own_fault","my fault");
+ d.scrollIntoView({block:"nearest"})}
+$("play").onclick=()=>{if(timer)return stop();$("play").textContent="Pause";next();timer=setInterval(next,3500)};
+$("next").onclick=()=>{stop();next()};$("all").onclick=()=>{stop();while(step<=inc.messages.length)next()};$("reset").onclick=reset;
+for(const d of DATA)$("pick").append(new Option(d.id+" · "+d.split+" · "+d.messages.length+" messages",d.id));
+$("pick").onchange=()=>{inc=DATA.find(d=>d.id==$("pick").value);reset()};
+const want=location.hash.slice(1);$("pick").value=DATA.some(d=>d.id==want)?want:"EXP-002";$("pick").onchange();
+</script></body></html>

@@ -8,3 +8,4 @@ telemetry/collector/collector
 telemetry/data_pilot/
 .idea/
 .env
+docs

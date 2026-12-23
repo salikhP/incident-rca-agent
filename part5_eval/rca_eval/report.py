@@ -3,7 +3,7 @@
     python -m rca_eval.report results/<run>        # or automatically after each run
 
 Reads only responses.jsonl and metrics.json of a finished run, so the same
-code makes the final slides once the real 170 experiments are in. On mock
+code makes the final slides from the real experiments. On mock
 data every chart carries a "mock data" mark: those numbers check the code and
 never go on a slide.
 """
@@ -20,11 +20,11 @@ from .metrics import summarize_by, summarize_by_fault_type
 
 # Color follows the method, whatever else is on the chart (validated categorical
 # palette; the lighter slots sit below 3:1 on white, so every bar is labeled).
-METHOD_ORDER = ["agent", "llm", "rules", "baro", "random"]
-METHOD_COLORS = {"agent": "#257de0", "rules": "#f47230", "baro": "#00b894",
+METHOD_ORDER = ["agent", "multi_agent", "llm", "rules", "baro", "random"]
+METHOD_COLORS = {"agent": "#257de0", "multi_agent": "#6a4ce2", "rules": "#f47230", "baro": "#00b894",
                  "llm": "#f2a600", "random": "#ee7fac"}
-EXTRA_COLORS = ["#008a17", "#6a4ce2", "#ec4647"]
-METHOD_LABELS = {"agent": "Агент", "llm": "B2 LLM", "rules": "B1 правила",
+EXTRA_COLORS = ["#008a17", "#ec4647"]
+METHOD_LABELS = {"agent": "Агент", "multi_agent": "Мультиагент", "llm": "B2 LLM", "rules": "B1 правила",
                  "baro": "B3 BARO", "random": "B0 случайный"}
 SPLIT_LABELS = {"all": "все", "tuning": "настройка", "single": "одиночные", "cascade": "каскады"}
 
@@ -243,10 +243,11 @@ def chart_evidence(rows: list[dict], path: Path, mode: str) -> Path:
     ax.set_xlim(-0.6, len(methods) - 0.4)
     ax.set_ylim(0, 1.12)
     ax.yaxis.set_major_formatter(plt.FuncFormatter(lambda y, _: f"{y:.0%}"))
-    ax.legend(handles=[Patch(facecolor=TEXT_2, label="precision"),
-                       Patch(facecolor="white", edgecolor=TEXT_2, hatch="////",
-                             label="recall (доля инцидентов с попаданием в эталон)")],
-              loc="upper right", frameon=False, ncol=2)
+    # Above the axes: inside them it covers the labels of tall bars.
+    fig.legend(handles=[Patch(facecolor=TEXT_2, label="precision"),
+                        Patch(facecolor="white", edgecolor=TEXT_2, hatch="////",
+                              label="recall (доля инцидентов с попаданием в эталон)")],
+               loc="upper right", bbox_to_anchor=(0.99, 0.93), frameon=False, ncol=2)
     if not any_data:
         ax.text(0.5, 0.55, "Пока ни один метод не цитирует доказательства.\n"
                 "Recall появится, когда в ground truth разметят эталонные доказательства.\n"

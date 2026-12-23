@@ -1,45 +1,45 @@
-# Готовность к сбору на трёх стендах
+# Readiness for data collection on three testbeds
 
-Дата проверки: 10 декабря 2026, Asia/Almaty.
+Check date: 10 December 2026, Asia/Almaty.
 
-## Результат
+## Result
 
-**Готово к запуску 170 экспериментов на трёх изолированных стендах.**
-Финальный датасет ещё не собирался. Конфигурация подготовлена в
-`experiments/workspaces/final`, распределение 57 / 57 / 56, фазы 30/60/15 с,
-нагрузка 20 RPS на стенд, пауза 1 с. Ожидаемое время — примерно 1 ч 45 мин – 2 ч,
-без повторов и первоначальной сборки образов.
+**Ready to run 170 experiments on three isolated testbeds.**
+At the time of this check the final dataset had not yet been collected. The
+configuration is prepared in `experiments/workspaces/final`, distribution 57 / 57 / 56,
+phases 30/60/15 s, load 20 RPS per testbed, pause 1 s. Expected duration is about
+1 h 45 min – 2 h, excluding retries and the initial image build.
 
-## Проверка изоляции и влияния соседей
+## Isolation and neighbour interference check
 
-У каждого worker своя сеть, PostgreSQL, пять контейнеров, четыре локальных порта,
-runner и collector. Общих writable mounts нет. Collector снимает только свои
-пять контейнеров. Имена, адреса, ID и каталоги согласованы с manifest.
+Each worker has its own network, PostgreSQL, five containers, four local ports,
+runner and collector. There are no shared writable mounts. A collector reads only its
+own five containers. Names, addresses, IDs and directories match the manifest.
 
-Одни и те же CONTROL-ID сначала выполнены последовательно, затем одновременно
-на трёх стендах. На двух стендах вводился CPU hog; третий имел только задержку
-1 мс для контрольного измерения. Во всех контрольных сценариях ошибок HTTP и
-потерянных запросов — 0. По 1500 request ID на стенд, пересечений между стендами — 0.
+The same CONTROL IDs were run first sequentially, then simultaneously on three
+testbeds. A CPU hog was injected on two testbeds; the third had only a 1 ms delay for
+a control measurement. All control scenarios had 0 HTTP errors and 0 lost requests.
+1500 request IDs per testbed, with 0 overlap between testbeds.
 
-| Контроль | p95 gateway при сбое, последовательно | Параллельно |
+| Control | Gateway p95 during fault, sequential | Parallel |
 |---|---:|---:|
-| Контрольный gateway, соседние CPU hog | 18,547 мс | 10,581 мс |
-| CPU hog orders | 35,430 мс | 31,560 мс |
-| CPU hog inventory | 54,377 мс | 49,801 мс |
+| Control gateway, neighbouring CPU hogs | 18.547 ms | 10.581 ms |
+| CPU hog orders | 35.430 ms | 31.560 ms |
+| CPU hog inventory | 54.377 ms | 49.801 ms |
 
-Все проверки прошли порог `parallel p95 ≤ max(serial p95 × 1.5, serial p95 + 20 мс)`
-и прирост ошибок ≤ 1 п.п. Отдельно сравнивался warmup всех четырёх сервисов.
-Это подтверждает отсутствие заметного влияния в измеренных условиях;
-физическая изоляция CPU/памяти между стендами не заявляется. Другие локальные
-Docker-проекты не останавливались и не изменялись.
+All checks passed the threshold `parallel p95 ≤ max(serial p95 × 1.5, serial p95 + 20 ms)`
+with an error increase ≤ 1 pp. The warmup of all four services was compared separately.
+This confirms there is no noticeable interference under the measured conditions;
+physical CPU/memory isolation between testbeds is not claimed. Other local Docker
+projects were not stopped or modified.
 
-Подробности: `telemetry/data_pilot/isolation_report.json` и
+Details: `telemetry/data_pilot/isolation_report.json` and
 `telemetry/data_pilot/{serial,parallel}/private/isolation.json`.
 
-## Fault-пилот
+## Fault pilot
 
-Принято **14 из 14**, все семь типов неисправностей, 7 single и 7 cascade.
-Фазы 30/30/15; для memory leak — 30/60/15.
+**14 of 14** accepted, all seven fault types, 7 single and 7 cascade.
+Phases 30/30/15; for memory leak 30/60/15.
 
 | ID | Split | Fault | Root | Status | Correlated chains |
 |---|---|---|---|---|---:|
@@ -58,35 +58,34 @@ Docker-проекты не останавливались и не изменял
 | PILOT-013 | cascade | db_slow | inventory | ok | 172 |
 | PILOT-014 | cascade | high_latency | payments | ok | 196 |
 
-Собрано 174 726 логов + 404 899 samples метрик = **579 625 записей**.
-Все проверки качества прошли: полнота ID, все четыре сервиса, отсутствие дублей,
-ошибок схемы и нераспарсенных строк, корректные crash-пропуски, времена внутри
-окон, существующие эталонные log/metric evidence, приватность ground truth.
-Все каскады подтверждены деградацией gateway и orders и связанными по request ID
-вызовами orders → root и gateway → orders.
+Collected 174,726 logs + 404,899 metric samples = **579,625 records**.
+All quality checks passed: complete IDs, all four services, no duplicates, schema
+errors or unparsed lines, correct crash gaps, timestamps within windows, existing
+reference log/metric evidence, private ground truth. All cascades were confirmed by
+gateway and orders degradation and by orders → root and gateway → orders calls linked
+by request ID.
 
-Memory leak inventory: baseline median ~14,5 МиБ, peak ~138,5 МиБ, recovery median
-~16,9 МиБ, без OOM. При 2 МиБ/с за 60 с получается примерно 120 МиБ выделений;
-`max_mb=185` — верхняя граница, а не требуемый достигнутый объём.
+Inventory memory leak: baseline median ~14.5 MiB, peak ~138.5 MiB, recovery median
+~16.9 MiB, no OOM. At 2 MiB/s over 60 s this is about 120 MiB of allocations;
+`max_mb=185` is an upper bound, not a level that must be reached.
 
-Данные прошли JSONL → Parquet → DuckDB → GroundTruthStore. Random и Rules дали
-28 ответов на 14 реальных инцидентах без runtime/contract errors. Это проверка
-интеграции; показатели точности пилота не являются финальными результатами.
-BARO и внешние LLM в этой проверке не запускались.
+The data went through JSONL → Parquet → DuckDB → GroundTruthStore. Random and Rules
+produced 28 answers on 14 real incidents without runtime or contract errors. This is an
+integration check; pilot accuracy figures are not final results. BARO and external LLMs
+were not run in this check.
 
-Отчёт: `telemetry/data_pilot/faults/QUALITY_REPORT.md`.
+Report: `telemetry/data_pilot/faults/QUALITY_REPORT.md`.
 
-## Финальная сборка
+## Final build
 
-`go vet ./...` и `go test -race ./...` прошли для experiments и collector.
-Python: 55 passed, 25 skipped (отсутствующие необязательные зависимости/БД моков).
-Реальная интеграция telemetry и evaluation дополнительно проверена на пилоте.
-Новые регрессионные тесты проверяют падение collector до/после readiness,
-невозможность commit при ошибке сохранения отчёта и отклонение несвязанных trace
-как доказательства каскада.
+`go vet ./...` and `go test -race ./...` passed for experiments and collector.
+Python: 55 passed, 25 skipped (missing optional dependencies / mock databases).
+The real integration of telemetry and evaluation was additionally checked on the pilot.
+New regression tests cover a collector crash before and after readiness, no commit when
+saving the report fails, and rejection of unrelated traces as cascade evidence.
 
-Заключительный прогон финальных бинарников на трёх стендах, с двумя CPU hog
-и полными фазами 30/60/15:
+Final run of the release binaries on three testbeds, with two CPU hogs and full
+30/60/15 phases:
 
 3/3 accepted; elapsed 109.7 s; 0 HTTP errors, 0 dropped requests.
 
@@ -96,19 +95,21 @@ Python: 55 passed, 25 skipped (отсутствующие необязатель
 | VERIFY-002 | 17.610 | 57.330 | 1 |
 | VERIFY-003 | 16.380 | 60.280 | 1 |
 
-Исходные 170 ID, fault params и split сохранены: основной YAML в точности совпал
-с регенерацией seed 42 и новыми длительностями. Исправлены завершение collector,
-приёмка, resume, закрытие idle HTTP-соединений, проверка восстановления ресурсов,
-атомарная запись run summary и случайные окна для сокращённого warmup.
+The original 170 IDs, fault params and splits are preserved: the main YAML matched a
+regeneration with seed 42 and the new durations exactly. Fixed: collector shutdown,
+acceptance, resume, closing of idle HTTP connections, resource recovery checks, atomic
+writing of the run summary, and random windows for the shortened warmup.
 
-## Запуск финального набора
+## Running the final set
 
-Инструкция: `experiments/MULTISTAND.md`.
-Подготовленный workspace: `experiments/workspaces/final`.
-Каталог результата: `telemetry/data_real` (пилотные данные туда не попадают).
-Порты: 18080–18083, 18090–18093, 18100–18103, только localhost.
+> Historical note: this section describes the state on the check date. The final set has since been collected, see `report/QUALITY_REPORT.md`.
 
-После решения начать сбор:
+Instructions: `experiments/MULTISTAND.md`.
+Prepared workspace: `experiments/workspaces/final`.
+Output directory: `telemetry/data_real` (pilot data does not go there).
+Ports: 18080–18083, 18090–18093, 18100–18103, localhost only.
+
+To start collection:
 
 ```sh
 .venv/bin/python experiments/tools/multistand.py up --workspace experiments/workspaces/final
@@ -116,14 +117,14 @@ Python: 55 passed, 25 skipped (отсутствующие необязатель
 .venv/bin/python experiments/tools/multistand.py verify --workspace experiments/workspaces/final
 ```
 
-Подготовленные runner и collector уже собраны для этого Mac. Python-зависимости
-в текущей сессии доступны через `/private/tmp/rca-review-env/bin/python`;
-для постоянного окружения команды установки приведены в MULTISTAND.md.
-Перед запуском не менять исходники/настройки после prepare: manifest фиксирует
-проверенную конфигурацию. Во время сбора не запускать тяжёлые сборки/индексацию
-и не усыплять ноутбук. Возобновление — та же команда run с `--resume`.
+The prepared runner and collector were built for the Mac used in this check. Python
+dependencies in that session were available through `/private/tmp/rca-review-env/bin/python`;
+MULTISTAND.md gives the commands for a permanent environment. Do not change sources or
+settings after prepare: the manifest records the verified configuration. During
+collection, do not run heavy builds or indexing and do not let the laptop sleep.
+To resume, use the same run command with `--resume`.
 
-Проверка конечна: она не гарантирует отсутствие влияния при любой будущей
-фоновой нагрузке или успешность каждого ещё не проведённого сценария. Строгие
-проверки при каждом эксперименте и финальный manifest не позволят молча принять
-неполные данные. Размер 1M+ проверяется отдельно для финального набора.
+This check is finite: it does not guarantee absence of interference under any future
+background load, or success of every scenario not yet run. Strict per-experiment checks
+and the final manifest prevent incomplete data from being accepted silently. The 1M+
+size requirement is checked separately for the final set.

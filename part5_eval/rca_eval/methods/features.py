@@ -2,7 +2,7 @@
 API (no ground truth). Used by B1; B3 and the agent may reuse them.
 
 The first `reference_s` seconds of the window are treated as normal operation
-(the window starts 45-75 s before the anomaly); the rest is checked for the
+(the window starts 20-28 s before the anomaly); the rest is checked for the
 anomaly. Metric names follow telemetry/SCHEMA.md.
 """
 from __future__ import annotations

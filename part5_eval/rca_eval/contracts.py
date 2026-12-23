@@ -28,7 +28,7 @@ FAULT_TYPES: tuple[str, ...] = (
 
 SPLITS: tuple[str, ...] = ("tuning", "single", "cascade")
 
-# Who calls whom: gateway -> orders -> payments / inventory.
+# Who calls whom: gateway -> orders, inventory; orders -> payments, inventory.
 # UPSTREAM[s] = services whose requests pass through s (its potential victims).
 UPSTREAM: dict[str, tuple[str, ...]] = {
     "gateway": (),

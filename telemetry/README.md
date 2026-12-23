@@ -1,59 +1,61 @@
 # Telemetry & Data Pipeline
 
-Формат данных и API доступа: [SCHEMA.md](SCHEMA.md).
+Data format and access API: [SCHEMA.md](SCHEMA.md).
 
 ```
-стенд (Docker) ──> collector (Go) ──> data/raw/<EXP>/*.jsonl ──> convert ──> Parquet + telemetry.duckdb ──> Telemetry API
-                                                                  (ответы отдельно: data/private, только для evaluation)
+testbed (Docker) ──> collector (Go) ──> data/raw/<EXP>/*.jsonl ──> convert ──> Parquet + telemetry.duckdb ──> Telemetry API
+                                                                  (ground truth separately: data/private, evaluation only)
 ```
 
-## Быстрый старт (мок-данные, Docker не нужен)
+## Quick start (mock data, no Docker needed)
 ```
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
-.venv/bin/python tools/mock_data.py --out data         # 7 экспериментов, все типы сбоев
-.venv/bin/python -m rca_telemetry.convert --data data  # JSONL -> Parquet + data/telemetry.duckdb для методов
-.venv/bin/python -m rca_telemetry.quality --data data  # проверки качества (--min-records 1000000)
+.venv/bin/python tools/mock_data.py --out data         # 7 experiments, all fault types
+.venv/bin/python -m rca_telemetry.convert --data data  # JSONL -> Parquet + data/telemetry.duckdb for methods
+.venv/bin/python -m rca_telemetry.quality --data data  # quality checks (--min-records 1000000)
 ```
-Или `make test` / `make mock` (см. Makefile).
+Or `make test` / `make mock` (see Makefile).
 
 ## Collector
-Сборка: `cd collector && go build -o collector .` (Go 1.22+, зависимостей нет).
+Build: `cd collector && go build -o collector .` (Go 1.22+, no dependencies).
 
 ```
 collector --experiment-id EXP-001 --out data_real/raw/
 ```
-Runner запускает его после `ready`, до warmup, и через 2 с после recovery шлёт `SIGTERM`.
-Collector дочитывает хвост логов (1,5 с), сбрасывает буферы и выходит с кодом 0 (обычно за ~2 с).
-Выход: `data_real/raw/EXP-001/{logs.jsonl, metrics.jsonl, collector_report.json}` и `logs_unparsed.txt`, если были строки не-JSON.
+The runner starts it after `ready`, before warmup, and sends `SIGTERM` 2 s after recovery.
+The collector reads the remaining logs (1.5 s), flushes buffers and exits with code 0 (usually within ~2 s).
+Output: `data_real/raw/EXP-001/{logs.jsonl, metrics.jsonl, collector_report.json}` and `logs_unparsed.txt` if there were non-JSON lines.
 
-| Флаг | По умолчанию | Смысл |
+| Flag | Default | Meaning |
 |---|---|---|
-| `--experiment-id` | (обязателен) | попадает в каждую строку и в `record_id` |
-| `--out` | `data/raw` | куда писать |
-| `--targets` | `gateway=http://localhost:8080,...:8083` | откуда скрейпить `/metrics` |
-| `--containers` | `gateway=gateway,...,postgres=postgres` | имена контейнеров (если в compose добавляется префикс проекта, задать здесь) |
-| `--interval` | `1s` | период скрейпа |
-| `--metrics-filter` | метрики из контракта Testbed | regexp по имени; пустая строка = все метрики |
-| `--overwrite` | выкл. | иначе повторный запуск того же эксперимента отказывает (код 2), данные не затираются |
+| `--experiment-id` | (required) | written into every line and into `record_id` |
+| `--out` | `data/raw` | output location |
+| `--targets` | `gateway=http://localhost:8080,...:8083` | where to scrape `/metrics` |
+| `--containers` | `gateway=gateway,...,postgres=postgres` | container names (set here if compose adds a project prefix) |
+| `--interval` | `1s` | scrape period |
+| `--metrics-filter` | metrics from the Testbed contract | regexp on the name; empty string = all metrics |
+| `--drain` | `1500ms` | how long to keep reading logs after `SIGTERM` |
+| `--docker` | `docker` | docker CLI to call |
+| `--overwrite` | off | otherwise a repeated run of the same experiment is refused (code 2), so data is not overwritten |
 
-Что делает collector:
-- логи: `docker logs --follow --since <старт>` по 4 сервисам; нумерация `record_id` с 1 внутри эксперимента; после `docker kill` и `docker start` переподключается и отсекает дубли; stdout postgres не читает;
-- не-JSON строки не получают номера, считаются в отчёте и сохраняются в `logs_unparsed.txt`;
-- метрики: скрейп `/metrics` раз в 1 с, `labels` с отсортированными ключами; при неудачном скрейпе пишется только `up=0` (пропуск, не нули);
-- `docker stats` для 5 контейнеров; остановленный контейнер (нулевая память) не записывается.
+What the collector does:
+- logs: `docker logs --follow --since <start>` for the 4 services; `record_id` numbering starts at 1 within an experiment; after `docker kill` and `docker start` it reconnects and drops duplicates; postgres stdout is not read;
+- non-JSON lines get no numbers, are counted in the report and saved to `logs_unparsed.txt`;
+- metrics: `/metrics` is scraped once a second, `labels` have sorted keys; on a failed scrape only `up=0` is written (a gap, not zeros);
+- `docker stats` for 5 containers; a stopped container (zero memory) is not recorded.
 
-Известные ограничения:
-- `docker stats --no-stream` сам занимает ~2 с, поэтому метрики контейнеров идут раз в ~2,4 с, а не раз в секунду;
-- строки логов, записанные в последние миллисекунды перед SIGTERM, могут не попасть в данные (Runner ждёт 2 с после recovery, это покрывает).
+Known limitations:
+- `docker stats --no-stream` itself takes ~2 s, so container metrics arrive every ~2.4 s rather than every second;
+- log lines written in the last milliseconds before SIGTERM may be missed (the runner waits 2 s after recovery, which covers this).
 
-## Проверки
-| Что | Команда |
+## Checks
+| What | Command |
 |---|---|
-| Python-тесты (слой данных, convert, quality) | `.venv/bin/python -m pytest -q` |
-| Go-тесты collector | `cd collector && go test -race ./...` |
-| Сквозной тест collector на мок-стенде в Docker (59 проверок: kill/start, пропуски метрик, дубли, потери, оракул по `docker logs`) | `.venv/bin/python tools/integration_collector.py` (`--stress` для ~500 строк/с на сервис) |
+| Python tests (data layer, convert, quality) | `.venv/bin/python -m pytest -q` |
+| Collector Go tests | `cd collector && go test -race ./...` |
+| End-to-end collector test on the mock testbed in Docker (59 checks: kill/start, metric gaps, duplicates, losses, `docker logs` oracle) | `.venv/bin/python tools/integration_collector.py` (`--stress` for ~500 lines/s per service) |
 
-## Использование слоя данных
+## Using the data layer
 ```python
 from rca_telemetry import Telemetry
 t = Telemetry("data")
@@ -62,17 +64,17 @@ t.get_logs("EXP-001", service="orders", event="upstream_call", outcome="timeout"
 t.get_quantile("EXP-001", "gateway", "http_request_duration_seconds", 0.95, t_from=w["from"], t_to=w["to"])
 ```
 
-## Состав
-- `collector/` — collector на Go
-- `testbed-mock/` — мок-стенд в Docker только для проверки collector (не стенд Алижана)
-- `tools/mock_data.py` — генератор мок-данных; `tools/integration_collector.py` — сквозной тест
-- `rca_telemetry/convert.py` — JSONL -> Parquet и БД для методов; `store.py` — слой доступа DuckDB; `quality.py` — проверки датасета
-- `data/private/` — ответы (ground truth), только для evaluation runner
+## Contents
+- `collector/` — the Go collector
+- `testbed-mock/` — mock testbed in Docker, only for checking the collector (not the real testbed)
+- `tools/mock_data.py` — mock data generator; `tools/integration_collector.py` — end-to-end test
+- `rca_telemetry/convert.py` — JSONL -> Parquet and the database for methods; `store.py` — DuckDB access layer; `quality.py` — dataset checks
+- `data/private/` — ground truth, for the evaluation runner only
 
-## Финальная сборка и отчёт о качестве
+## Final build and quality report
 
 ```
 make final DATA=data_real
 ```
-Выполняет `convert`, проверки качества (`--min-records 1000000`) и строит `data_real/QUALITY_REPORT.md`
-(`tools/quality_report.py`): состав по типам неисправностей, видимость сбоя в логах, эталонные записи, работа collector.
+Runs `convert`, the quality checks (`--min-records 1000000`) and builds `data_real/QUALITY_REPORT.md`
+(`tools/quality_report.py`): composition by fault type, fault visibility in logs, reference records, collector statistics.

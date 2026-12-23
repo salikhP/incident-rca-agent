@@ -2,7 +2,7 @@
 
   data/raw/<EXP>/logs.jsonl     -> data/parquet/logs/<EXP>.parquet
   data/raw/<EXP>/metrics.jsonl  -> data/parquet/metrics/<EXP>.parquet
-  data/ground_truth/*.json      -> data/parquet/experiments.parquet
+  data/private/ground_truth/*.json -> data/private/experiments.parquet
 
 Запуск:  python -m rca_telemetry.convert --data data
 """

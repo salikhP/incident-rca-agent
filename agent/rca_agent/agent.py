@@ -5,8 +5,10 @@ No framework: one provider SDK call per step (see providers.py).
 
 Limits (AgentConfig): model turns, tool calls, total tokens, cost, wall time.
 - time over            -> status "timeout"
-- turns / tokens / cost / tool calls over -> status "budget_exceeded"
-- no usable answer     -> status "parse_error"
+- turns / tokens / cost over -> status "budget_exceeded" (also when the turns run
+                         out without an accepted answer)
+- tool calls over      -> further calls are refused, the model is told to submit
+- refusal or no submit call -> status "parse_error"
 The run never raises because of the model; API errors after the SDK's own
 retries propagate to the caller (the evaluation runner records them).
 """

@@ -1,0 +1,289 @@
+{
+  "schema_version": "1.0",
+  "incident_id": "EXP-160",
+  "status": "ok",
+  "root_cause_service": "orders",
+  "service_ranking": [
+    "orders",
+    "gateway",
+    "inventory",
+    "payments"
+  ],
+  "fault_type": "crash",
+  "evidence": [
+    {
+      "source": "metric",
+      "record_id": null,
+      "service": "orders",
+      "metric": "up",
+      "labels": null,
+      "timestamp": "2026-12-09T21:17:57.529Z",
+      "value": 0,
+      "window": {
+        "from": "2026-12-09T21:17:56.029Z",
+        "to": "2026-12-09T21:17:59.029Z"
+      }
+    },
+    {
+      "source": "log",
+      "record_id": "EXP-160:orders:1221",
+      "service": "orders",
+      "timestamp": "2026-12-09T21:18:53.915Z",
+      "quote": "starting"
+    },
+    {
+      "source": "log",
+      "record_id": "EXP-160:orders:1222",
+      "service": "orders",
+      "timestamp": "2026-12-09T21:18:53.916Z",
+      "quote": "ready on :8081"
+    },
+    {
+      "source": "log",
+      "record_id": "EXP-160:gateway:1203",
+      "service": "gateway",
+      "timestamp": "2026-12-09T21:17:53.655Z",
+      "quote": "conn_refused"
+    },
+    {
+      "source": "log",
+      "record_id": "EXP-160:gateway:1204",
+      "service": "gateway",
+      "timestamp": "2026-12-09T21:17:53.655Z",
+      "quote": "upstream_unavailable"
+    }
+  ],
+  "confidence": 0.99,
+  "affected_services": [
+    "gateway"
+  ],
+  "next_check": "Check why the orders process exited or was restarted around 2026-12-09T21:17:53Z, including container/pod restart reason and any OOMKill, liveness probe, or deployment events.",
+  "usage": {
+    "input_tokens": 59663,
+    "output_tokens": 4201,
+    "cost_usd": 0.037991,
+    "latency_s": 17.534,
+    "tool_calls": 21,
+    "model": "gpt-5.4-mini-2026-03-17"
+  },
+  "details": {
+    "architecture": "multi",
+    "provider": "openai",
+    "messages": [
+      {
+        "kind": "report",
+        "from": "gateway",
+        "to": "coordinator",
+        "content": {
+          "service": "gateway",
+          "state": "victim",
+          "confidence": 0.97,
+          "first_anomaly_s": 26.2,
+          "blames": [
+            "orders"
+          ],
+          "summary": "Gateway itself looks healthy: p95 HTTP latency stayed ~0.020 s in baseline and anomaly, CPU stayed low (1.76% avg -> 2.86% max), memory stayed flat, and up remained 1 with no scrape gaps. Starting at 2026-12-09T21:17:53.655Z, gateway began failing nearly all calls to orders with upstream conn_refused, producing 588 upstream_unavailable (503) responses in the rest of the window. That points to a downstream orders problem, not a gateway fault.",
+          "evidence": [
+            {
+              "source": "log",
+              "record_id": "EXP-160:gateway:1203",
+              "service": "gateway",
+              "timestamp": "2026-12-09T21:17:53.655Z",
+              "quote": "conn_refused"
+            },
+            {
+              "source": "log",
+              "record_id": "EXP-160:gateway:1204",
+              "service": "gateway",
+              "timestamp": "2026-12-09T21:17:53.655Z",
+              "quote": "upstream_unavailable"
+            },
+            {
+              "source": "metric",
+              "service": "gateway",
+              "metric": "up",
+              "timestamp": "2026-12-09T21:17:47.529Z",
+              "value": 1
+            },
+            {
+              "source": "metric",
+              "service": "gateway",
+              "metric": "container_cpu_percent",
+              "timestamp": "2026-12-09T21:17:52.529Z"
+            }
+          ]
+        }
+      },
+      {
+        "kind": "report",
+        "from": "orders",
+        "to": "coordinator",
+        "content": {
+          "service": "orders",
+          "state": "own_fault",
+          "fault_type": "crash",
+          "confidence": 0.98,
+          "first_anomaly_s": 26.0,
+          "blames": [],
+          "summary": "orders crashed and was down for about 61s: up was 1 during the baseline and dropped to 0 from 21:17:57.529Z through 21:18:47.530Z, with a scrape gap from 21:17:53.529Z to 21:18:54.529Z. It restarted at 21:18:53.915Z ('starting') and 21:18:53.916Z ('ready on :8081'). Latency and DB behavior stayed normal before/after the outage (http p95 0.0221s -> 0.0237s, db p95 0.0048s -> 0.0048s), so this is a crash, not a slow dependency issue.",
+          "evidence": [
+            {
+              "source": "metric",
+              "service": "orders",
+              "metric": "up",
+              "timestamp": "2026-12-09T21:17:57.529Z",
+              "value": 0
+            },
+            {
+              "source": "log",
+              "record_id": "EXP-160:orders:1221",
+              "service": "orders",
+              "timestamp": "2026-12-09T21:18:53.915Z",
+              "quote": "starting"
+            },
+            {
+              "source": "log",
+              "record_id": "EXP-160:orders:1222",
+              "service": "orders",
+              "timestamp": "2026-12-09T21:18:53.916Z",
+              "quote": "ready on :8081"
+            }
+          ]
+        }
+      },
+      {
+        "kind": "report",
+        "from": "inventory",
+        "to": "coordinator",
+        "content": {
+          "service": "inventory",
+          "state": "healthy",
+          "confidence": 0.97,
+          "summary": "Inventory stayed stable across the whole window: http p95 was 5.8 ms in baseline and never exceeded 6.9 ms afterward, and db_query p95 stayed flat at 4.7 ms. There were no warn/error logs, no 5xxs, no up=0 samples, and no DB pool pressure (acquired conns stayed at 0). CPU stayed low (1.6% avg baseline -> 2.6% max rest); memory rose modestly but without a steady leak pattern.",
+          "evidence": [
+            {
+              "source": "metric",
+              "service": "inventory",
+              "metric": "up",
+              "timestamp": "2026-12-09T21:17:27.529Z",
+              "value": 1
+            },
+            {
+              "source": "metric",
+              "service": "inventory",
+              "metric": "db_pool_acquired_conns",
+              "timestamp": "2026-12-09T21:18:17.529Z",
+              "value": 0
+            },
+            {
+              "source": "metric",
+              "service": "inventory",
+              "metric": "process_resident_memory_bytes",
+              "timestamp": "2026-12-09T21:18:56.530Z",
+              "value": 20217856
+            }
+          ]
+        }
+      },
+      {
+        "kind": "report",
+        "from": "payments",
+        "to": "coordinator",
+        "content": {
+          "service": "payments",
+          "state": "healthy",
+          "confidence": 0.96,
+          "summary": "Payments stayed normal in the incident window: HTTP p95 was 5.4 ms in the 15 s baseline and remained 5.0 ms at worst afterward, with db_query p95 flat at 4.7 ms. There were no warn/error logs in the rest of the window, no up=0 samples, no pool pressure, and CPU stayed low (about 1.0% baseline, 1.68% max). Memory rose from 16.1 MB resident to 19.1 MB by the end, but without any corresponding latency, errors, or scrape gaps.",
+          "evidence": [
+            {
+              "source": "metric",
+              "service": "payments",
+              "metric": "process_resident_memory_bytes",
+              "timestamp": "2026-12-09T21:17:33.529Z",
+              "value": 16142336
+            },
+            {
+              "source": "metric",
+              "service": "payments",
+              "metric": "process_resident_memory_bytes",
+              "timestamp": "2026-12-09T21:18:56.530Z",
+              "value": 19075072
+            },
+            {
+              "source": "metric",
+              "service": "payments",
+              "metric": "up",
+              "timestamp": "2026-12-09T21:17:27.529Z",
+              "value": 1
+            },
+            {
+              "source": "metric",
+              "service": "payments",
+              "metric": "up",
+              "timestamp": "2026-12-09T21:18:57.529Z",
+              "value": 1
+            }
+          ]
+        }
+      },
+      {
+        "kind": "complaint",
+        "from": "gateway",
+        "to": "orders",
+        "content": "Gateway itself looks healthy: p95 HTTP latency stayed ~0.020 s in baseline and anomaly, CPU stayed low (1.76% avg -> 2.86% max), memory stayed flat, and up remained 1 with no scrape gaps. Starting at 2026-12-09T21:17:53.655Z, gateway began failing nearly all calls to orders with upstream conn_refused, producing 588 upstream_unavailable (503) responses in the rest of the window. That points to a downstream orders problem, not a gateway fault."
+      },
+      {
+        "kind": "reply",
+        "from": "orders",
+        "to": "gateway",
+        "content": {
+          "service": "orders",
+          "own_fault": true,
+          "fault_type": "crash",
+          "explanation": "I agree this is an orders-side problem: my telemetry shows orders went down, not gateway. `up` was 1 during baseline but fell to 0 from 21:17:57.529Z until 21:18:47.530Z, with a 61.0s scrape gap from 21:17:53.529Z to 21:18:54.529Z, and the process restarted at 21:18:53.915Z (`starting`) / 21:18:53.916Z (`ready on :8081`). Before and after, latency and DB metrics were normal (HTTP p95 0.0221s -> 0.0237s; DB query p95 0.0048s -> 0.0048s), which matches a crash rather than a gateway issue.",
+          "evidence": [
+            {
+              "source": "metric",
+              "service": "orders",
+              "metric": "up",
+              "timestamp": "2026-12-09T21:17:57.529Z",
+              "value": 0
+            },
+            {
+              "source": "log",
+              "record_id": "EXP-160:orders:1221",
+              "service": "orders",
+              "timestamp": "2026-12-09T21:18:53.915Z",
+              "quote": "starting"
+            },
+            {
+              "source": "log",
+              "record_id": "EXP-160:orders:1222",
+              "service": "orders",
+              "timestamp": "2026-12-09T21:18:53.916Z",
+              "quote": "ready on :8081"
+            }
+          ]
+        }
+      }
+    ],
+    "evidence_dropped": [],
+    "evidence_notes": [],
+    "cost_by_agent": {
+      "gateway": 0.007978,
+      "payments": 0.004775,
+      "orders": 0.010203,
+      "inventory": 0.01079,
+      "coordinator": 0.004245
+    },
+    "turns": 17,
+    "tokens": {
+      "input_uncached": 21647,
+      "cache_write": 0,
+      "cache_read": 38016,
+      "output": 4201,
+      "reasoning": 836
+    },
+    "reasoning": "Gateway symptoms are downstream effects: it began returning upstream_unavailable after conn_refused to orders. Orders itself shows the actual outage pattern: up dropped to 0, there was a scrape gap, and it later restarted with 'starting' and 'ready on :8081'. Latency and DB metrics were normal before and after, which is consistent with a crash rather than a dependency or performance issue."
+  }
+}

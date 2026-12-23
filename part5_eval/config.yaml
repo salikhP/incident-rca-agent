@@ -6,7 +6,7 @@ data:
   mock:
     data_dir: data        # inside telemetry/: Daulet's mock (7 experiments)
   real:
-    data_dir: data_real   # inside telemetry/: collector output from the testbed, when ready
+    data_dir: data_real   # inside telemetry/: collector output from the testbed
 
 methods:
   - name: random
@@ -29,5 +29,9 @@ methods:
     enabled: false      # true to run; costs money unless profile is dry
     params:
       profile: gpt-mini # gpt-mini | dry (no network)
+  - name: multi_agent   # one agent per service + coordinator (agent/rca_agent/multi.py)
+    enabled: false      # true to run; costs several times more than agent
+    params:
+      profile: gpt-mini # same model and effort as agent, so the comparison is fair
 
 output_dir: results

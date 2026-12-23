@@ -1,0 +1,289 @@
+{
+  "schema_version": "1.0",
+  "incident_id": "EXP-158",
+  "status": "ok",
+  "root_cause_service": "inventory",
+  "service_ranking": [
+    "inventory",
+    "orders",
+    "gateway",
+    "payments"
+  ],
+  "fault_type": "db_pool_exhaustion",
+  "evidence": [
+    {
+      "source": "metric",
+      "record_id": null,
+      "service": "inventory",
+      "metric": "db_pool_acquired_conns",
+      "labels": null,
+      "timestamp": "2026-12-09T21:16:03.572Z",
+      "value": 10,
+      "window": {
+        "from": "2026-12-09T21:16:02.072Z",
+        "to": "2026-12-09T21:16:05.072Z"
+      }
+    },
+    {
+      "source": "metric",
+      "record_id": null,
+      "service": "inventory",
+      "metric": "db_pool_acquire_wait_seconds_total",
+      "labels": null,
+      "timestamp": "2026-12-09T21:16:02.572Z",
+      "window": {
+        "from": "2026-12-09T21:16:01.072Z",
+        "to": "2026-12-09T21:16:04.072Z"
+      }
+    },
+    {
+      "source": "log",
+      "record_id": "EXP-158:inventory:1731",
+      "service": "inventory",
+      "timestamp": "2026-12-09T21:16:03.255Z",
+      "quote": "pool acquire timeout after 500ms"
+    },
+    {
+      "source": "log",
+      "record_id": "EXP-158:orders:1383",
+      "service": "orders",
+      "timestamp": "2026-12-09T21:16:03.859Z",
+      "quote": "POST inventory /reservations http_error"
+    },
+    {
+      "source": "log",
+      "record_id": "EXP-158:gateway:1209",
+      "service": "gateway",
+      "timestamp": "2026-12-09T21:16:03.312Z",
+      "quote": "GET inventory /products/{product_id} http_error"
+    }
+  ],
+  "confidence": 0.99,
+  "affected_services": [
+    "orders",
+    "gateway"
+  ],
+  "next_check": "Inspect why inventory's PostgreSQL pool is saturating: check for leaked connections, long-held transactions, or a sudden spike in concurrent inventory requests around 2026-12-09T21:16:03Z.",
+  "usage": {
+    "input_tokens": 102857,
+    "output_tokens": 6433,
+    "cost_usd": 0.062114,
+    "latency_s": 19.482,
+    "tool_calls": 29,
+    "model": "gpt-5.4-mini-2026-03-17"
+  },
+  "details": {
+    "architecture": "multi",
+    "provider": "openai",
+    "messages": [
+      {
+        "kind": "report",
+        "from": "gateway",
+        "to": "coordinator",
+        "content": {
+          "service": "gateway",
+          "state": "victim",
+          "confidence": 0.98,
+          "first_anomaly_s": 21.5,
+          "blames": [
+            "inventory"
+          ],
+          "summary": "Gateway was healthy in the baseline, then degraded starting at 2026-12-09T21:16:03Z: p95 http latency jumped from 0.0206s to 1.94s, while CPU stayed low (1.7% avg baseline, 3.39% max in rest) and memory only rose from ~13.1MB to ~18.7MB. Errors in the rest window were dominated by upstream failures to inventory (1,215 http_error lines) and client 502s (937), with inventory upstream p95 around 0.97s and repeated 0.5s http_error attempts. This is gateway-as-victim behavior, not an intrinsic gateway fault.",
+          "evidence": [
+            {
+              "source": "log",
+              "record_id": "EXP-158:gateway:1209",
+              "service": "gateway",
+              "timestamp": "2026-12-09T21:16:03.312Z",
+              "quote": "GET inventory /products/{product_id} http_error"
+            },
+            {
+              "source": "log",
+              "record_id": "EXP-158:gateway:1222",
+              "service": "gateway",
+              "timestamp": "2026-12-09T21:16:03.859Z",
+              "quote": "POST /api/orders 502"
+            }
+          ]
+        }
+      },
+      {
+        "kind": "report",
+        "from": "orders",
+        "to": "coordinator",
+        "content": {
+          "service": "orders",
+          "state": "victim",
+          "confidence": 0.98,
+          "first_anomaly_s": 21.4,
+          "blames": [
+            "inventory"
+          ],
+          "summary": "Orders itself looks healthy: DB query p95 stayed flat at 4.7 ms throughout, CPU remained low at 1.94% -> 2.45%, and there were no up=0 samples or DB failures. The incident starts at ~21.4 s with upstream errors to inventory: 667 POST /reservations calls returned 500, and orders then returned 502 upstream_error to the gateway 331 times. Latency rose from http request p95 22 ms to 1.89 s and upstream request p95 to 0.97 s, matching a downstream inventory issue rather than an orders fault.",
+          "evidence": [
+            {
+              "source": "log",
+              "record_id": "EXP-158:orders:1383",
+              "service": "orders",
+              "timestamp": "2026-12-09T21:16:03.859Z",
+              "quote": "POST inventory /reservations http_error"
+            },
+            {
+              "source": "log",
+              "record_id": "EXP-158:orders:1384",
+              "service": "orders",
+              "timestamp": "2026-12-09T21:16:03.859Z",
+              "quote": "POST /orders 502"
+            }
+          ]
+        }
+      },
+      {
+        "kind": "report",
+        "from": "inventory",
+        "to": "coordinator",
+        "content": {
+          "service": "inventory",
+          "state": "own_fault",
+          "fault_type": "db_pool_exhaustion",
+          "confidence": 0.99,
+          "first_anomaly_s": 21.4,
+          "summary": "Inventory is failing due to DB pool exhaustion, not slow queries. After a normal baseline (db acquired conns 0, HTTP p95 4.9-7 ms), at ~21.4 s acquired connections pinned at 10/10 and pool-wait rate jumped to ~10-17 s/s while db_query p95 stayed ~4.9 ms. This produced repeated pool_timeout errors with ~500 ms waits and 1882 internal 500s, while CPU stayed low and memory only moved modestly.",
+          "evidence": [
+            {
+              "source": "metric",
+              "service": "inventory",
+              "metric": "db_pool_acquired_conns",
+              "timestamp": "2026-12-09T21:16:03.572Z",
+              "value": 10
+            },
+            {
+              "source": "metric",
+              "service": "inventory",
+              "metric": "db_pool_acquire_wait_seconds_total",
+              "timestamp": "2026-12-09T21:16:02.572Z"
+            },
+            {
+              "source": "log",
+              "record_id": "EXP-158:inventory:1731",
+              "service": "inventory",
+              "timestamp": "2026-12-09T21:16:03.255Z",
+              "quote": "pool acquire timeout after 500ms"
+            },
+            {
+              "source": "log",
+              "record_id": "EXP-158:inventory:1733",
+              "service": "inventory",
+              "timestamp": "2026-12-09T21:16:03.311Z",
+              "quote": "select products pool_timeout"
+            }
+          ]
+        }
+      },
+      {
+        "kind": "report",
+        "from": "payments",
+        "to": "coordinator",
+        "content": {
+          "service": "payments",
+          "state": "healthy",
+          "confidence": 0.93,
+          "summary": "Payments stayed healthy across the window: logs were all info with no warn/error lines, and HTTP p95 remained low at 0.005s baseline vs 0.021s max after the baseline. DB query p95 stayed flat at 0.0047s, up stayed 1.0 throughout, and CPU/memory only fluctuated modestly without a sustained trend.",
+          "evidence": [
+            {
+              "source": "metric",
+              "service": "payments",
+              "metric": "container_cpu_percent",
+              "timestamp": "2026-12-09T21:17:03.437Z",
+              "value": 3.82
+            },
+            {
+              "source": "metric",
+              "service": "payments",
+              "metric": "up",
+              "timestamp": "2026-12-09T21:17:03.572Z",
+              "value": 1
+            },
+            {
+              "source": "metric",
+              "service": "payments",
+              "metric": "process_resident_memory_bytes",
+              "timestamp": "2026-12-09T21:17:03.572Z",
+              "value": 18407424
+            }
+          ]
+        }
+      },
+      {
+        "kind": "complaint",
+        "from": "gateway",
+        "to": "inventory",
+        "content": "Gateway was healthy in the baseline, then degraded starting at 2026-12-09T21:16:03Z: p95 http latency jumped from 0.0206s to 1.94s, while CPU stayed low (1.7% avg baseline, 3.39% max in rest) and memory only rose from ~13.1MB to ~18.7MB. Errors in the rest window were dominated by upstream failures to inventory (1,215 http_error lines) and client 502s (937), with inventory upstream p95 around 0.97s and repeated 0.5s http_error attempts. This is gateway-as-victim behavior, not an intrinsic gateway fault."
+      },
+      {
+        "kind": "complaint",
+        "from": "orders",
+        "to": "inventory",
+        "content": "Orders itself looks healthy: DB query p95 stayed flat at 4.7 ms throughout, CPU remained low at 1.94% -> 2.45%, and there were no up=0 samples or DB failures. The incident starts at ~21.4 s with upstream errors to inventory: 667 POST /reservations calls returned 500, and orders then returned 502 upstream_error to the gateway 331 times. Latency rose from http request p95 22 ms to 1.89 s and upstream request p95 to 0.97 s, matching a downstream inventory issue rather than an orders fault."
+      },
+      {
+        "kind": "reply",
+        "from": "inventory",
+        "to": "gateway, orders",
+        "content": {
+          "service": "inventory",
+          "own_fault": true,
+          "fault_type": "db_pool_exhaustion",
+          "explanation": "The other agents’ reports are consistent with inventory being the root cause. My telemetry shows inventory DB pool usage pinned at 10/10 starting at 21:16:03Z, with db_pool_acquire_wait_seconds_total jumping from ~0.0003/s in the baseline to ~10-17 s/s in the incident, while db_query p95 stayed flat at ~4.8-4.9 ms. That is classic pool exhaustion, and it explains the 1,882 inventory 500s plus the gateway/orders upstream errors they observed.",
+          "evidence": [
+            {
+              "source": "metric",
+              "service": "inventory",
+              "metric": "db_pool_acquired_conns",
+              "timestamp": "2026-12-09T21:16:03.572Z",
+              "value": 10
+            },
+            {
+              "source": "metric",
+              "service": "inventory",
+              "metric": "db_pool_acquire_wait_seconds_total",
+              "timestamp": "2026-12-09T21:16:02.572Z"
+            },
+            {
+              "source": "log",
+              "record_id": "EXP-158:inventory:1731",
+              "service": "inventory",
+              "timestamp": "2026-12-09T21:16:03.255Z",
+              "quote": "pool acquire timeout after 500ms"
+            },
+            {
+              "source": "log",
+              "record_id": "EXP-158:inventory:1733",
+              "service": "inventory",
+              "timestamp": "2026-12-09T21:16:03.311Z",
+              "quote": "select products pool_timeout"
+            }
+          ]
+        }
+      }
+    ],
+    "evidence_dropped": [],
+    "evidence_notes": [],
+    "cost_by_agent": {
+      "gateway": 0.021411,
+      "inventory": 0.015562,
+      "payments": 0.005462,
+      "orders": 0.015445,
+      "coordinator": 0.004234
+    },
+    "turns": 22,
+    "tokens": {
+      "input_uncached": 37705,
+      "cache_write": 0,
+      "cache_read": 65152,
+      "output": 6433,
+      "reasoning": 1521
+    },
+    "reasoning": "Inventory is the deepest service with an intrinsic fault. Its DB pool was pinned at 10/10 while pool-wait time rose sharply and db queries themselves stayed fast, which matches db_pool_exhaustion rather than db_slow. Gateway and orders show only propagated upstream failures and increased latency, while payments remained healthy."
+  }
+}

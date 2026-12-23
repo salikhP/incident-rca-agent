@@ -3,7 +3,7 @@
     python -m rca_eval.report results/<run>        # or automatically after each run
 
 Reads only responses.jsonl and metrics.json of a finished run, so the same
-code makes the final slides once the real 170 experiments are in. On mock
+code makes the final slides from the real experiments. On mock
 data every chart carries a "mock data" mark: those numbers check the code and
 never go on a slide.
 """

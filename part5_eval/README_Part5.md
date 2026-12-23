@@ -1,154 +1,157 @@
-# Часть №5: бейзлайны и оценка
+# Baselines and evaluation
 
-Бейзлайны B0 (Random), B1 (правила), B2 (LLM без инструментов), B3 (BARO), evaluation runner и проверка доказательств. Данные читаются через пакет Даулета `rca_telemetry` (папка `telemetry/`, см. `telemetry/SCHEMA.md`). Агент Фазила (`agent/`) подключён как метод `agent`.
+Baselines B0 (Random), B1 (rules), B2 (LLM without tools), B3 (BARO), the evaluation runner and evidence checking. Data is read through the `rca_telemetry` package (folder `telemetry/`, see `telemetry/SCHEMA.md`). The AI agent (`agent/`) is plugged in as the `agent` method.
 
-## Запуск
+## Running
 
-Код лежит в папке `part5_eval/` рядом с `telemetry/` Даулета, и она находится сама (на уровень выше). Перед первым запуском нужно один раз собрать базу для методов: `cd telemetry && python -m rca_telemetry.convert --data data`.
+The code lives in `part5_eval/` next to `telemetry/`, which is located automatically (one level up). Before the first run, build the database for methods once: `cd telemetry && python -m rca_telemetry.convert --data data`.
 
 ```bash
 cd part5_eval
 pip install -r requirements.txt
-python -m rca_eval.runner --config config.yaml   # прогон + таблицы и графики в results/<mode>_<время>/report/
-python -m rca_eval.report results/<mode>_<время>  # пересобрать таблицы и графики для готового прогона
-python -m pytest -q                              # тесты
+python -m rca_eval.runner --config config.yaml   # run + tables and charts in results/<mode>_<time>/report/
+python -m rca_eval.report results/<mode>_<time>  # rebuild tables and charts for a finished run
+python -m pytest -q                              # tests
 ```
 
-Переключение мок / реальные данные: `data.mode` в `config.yaml` (или `--mode real`). Оба режима читают один формат, разница только в папке: `mock` = `telemetry/data` (7 мок-экспериментов Даулета), `real` = `telemetry/data_real` (данные со стенда, когда будут).
+Switching between mock and real data: `data.mode` in `config.yaml` (or `--mode real`). Both modes read the same format and differ only in the folder: `mock` = `telemetry/data` (7 mock experiments), `real` = `telemetry/data_real` (data from the testbed).
 
-Если `telemetry/` лежит в другом месте, укажи путь в `telemetry_dir` в конфиге, а для тестов задай `RCA_TELEMETRY_DIR=/путь/к/telemetry`. Без телеметрии тесты, которым нужны данные, пропускаются (skip), а не падают. Тесты B3 пропускаются, если не установлен `fse-baro`.
+If `telemetry/` is located elsewhere, set the path in `telemetry_dir` in the config, and for tests set `RCA_TELEMETRY_DIR=/path/to/telemetry`. Without telemetry, tests that need data are skipped rather than failed. B3 tests are skipped if `fse-baro` is not installed.
 
-## Финальный прогон (реальные данные, 170 экспериментов)
+## Final run (real data, 170 experiments)
 
-1. Данные Салиха лежат в `telemetry/data_real/` (там `telemetry.duckdb`, `parquet/`, `private/`). Папка в `.gitignore`.
-2. Подгонка порогов B1 только на 30 tuning-экспериментах: `python -m rca_eval.tune_rules --mode real`. Пишет `rules/b1_rules_tuned.yaml` и печатает top-1 на tuning до и после.
-3. Бесплатные методы на 140 оставшихся: `python -m rca_eval.runner --mode real --splits single cascade --rules rules/b1_rules_tuned.yaml --methods random rules baro`.
-4. Пробный платный запуск на 2–3 инцидентах: `export OPENAI_API_KEY='sk-...'`, затем `... --methods llm agent --incidents EXP-031 EXP-140`.
-5. Всё вместе: `python -m rca_eval.runner --mode real --splits single cascade --rules rules/b1_rules_tuned.yaml --methods random rules baro llm agent`.
+1. The real dataset is in `telemetry/data_real/` (`telemetry.duckdb`, `parquet/`, `private/`). The folder is listed in `.gitignore`.
+2. Tune the B1 thresholds on the 30 tuning experiments only: `python -m rca_eval.tune_rules --mode real`. It writes `rules/b1_rules_tuned.yaml` and prints tuning top-1 before and after.
+3. Free methods on the remaining 140: `python -m rca_eval.runner --mode real --splits single cascade --rules rules/b1_rules_tuned.yaml --methods random rules baro`.
+4. Trial paid run on 2–3 incidents: `export OPENAI_API_KEY='sk-...'`, then `... --methods llm agent --incidents EXP-031 EXP-140`.
+5. Everything together: `python -m rca_eval.runner --mode real --splits single cascade --rules rules/b1_rules_tuned.yaml --methods random rules baro llm agent`.
 
-Новые флаги раннера: `--splits` (только эти части), `--incidents` (только эти эксперименты), `--methods` (только эти методы, включая выключенные в конфиге), `--rules` (другой файл правил B1), `--no-cache`.
+Runner flags: `--splits` (only these splits), `--incidents` (only these experiments), `--methods` (only these methods, including ones disabled in the config), `--rules` (a different B1 rules file), `--no-cache`.
 
-Кэш: ответы платных методов (`llm`, `agent`) сохраняются по одному файлу на инцидент в `results/cache/<mode>/<метод>/`. Повторный запуск берёт их оттуда и не платит второй раз, поэтому прерванный прогон можно просто запустить снова. Чтобы спросить модель заново (например, после смены модели или effort), удалите эту папку или добавьте `--no-cache`. Без `OPENAI_API_KEY` раннер сразу останавливается с подсказкой, а не тратит прогон на ошибки.
+Cache: answers of paid methods (`llm`, `agent`) are saved one file per incident in `results/cache/<mode>/<method>/`. A repeated run reads them from there and does not pay again, so an interrupted run can simply be restarted. To query the model again (for example, after changing the model or effort), delete that folder or add `--no-cache`. Without `OPENAI_API_KEY` the runner stops immediately with a hint instead of wasting the run on errors.
 
-## Где что лежит
+## File layout
 
-| Файл | Что внутри |
+| File | Contents |
 |---|---|
-| `rca_eval/contracts.py` | Форматы и допустимые значения (сервисы, типы сбоев, сплиты, граф вызовов). Меняются только здесь |
-| `rca_eval/data_source.py` | Единственный слой доступа к данным: `GroundTruthStore` для ответов, `Telemetry` для методов |
-| `rca_eval/methods/base.py` | Единый интерфейс метода: `diagnose(incident) -> MethodResponse` |
-| `rca_eval/methods/random_baseline.py` | B0: случайный сервис и тип сбоя, seed на инцидент |
-| `rca_eval/methods/features.py` | Признаки по сервису из метрик через API `Telemetry` |
-| `rca_eval/methods/rule_baseline.py` | B1: пороговые правила по признакам, текст логов не читает |
-| `rules/b1_rules.yaml` | Правила и пороги B1 |
-| `rca_eval/methods/baro_baseline.py` | B3: BARO через пакет авторов `fse-baro` |
-| `rca_eval/methods/llm_baseline.py` | B2: один вызов LLM на инцидент по сводке телеметрии, без инструментов |
-| `rca_eval/evidence.py` | Проверка доказательств: precision / recall |
-| `rca_eval/metrics.py` | top-1, fault-type accuracy, latency; отдельно по каждому сплиту |
-| `rca_eval/report.py` | Таблицы CSV и графики PNG для слайдов Results и Discuss Results |
-| `rca_eval/runner.py` | Прогон методов, сравнение с ground truth, запись результатов |
+| `rca_eval/contracts.py` | Formats and allowed values (services, fault types, splits, call graph). The only place to change them |
+| `rca_eval/data_source.py` | The only data access layer: `GroundTruthStore` for answers, `Telemetry` for methods |
+| `rca_eval/methods/base.py` | Common method interface: `diagnose(incident) -> MethodResponse` |
+| `rca_eval/methods/random_baseline.py` | B0: random service and fault type, seeded per incident |
+| `rca_eval/methods/features.py` | Per-service features from metrics via the `Telemetry` API |
+| `rca_eval/methods/rule_baseline.py` | B1: threshold rules over features, does not read log text |
+| `rules/b1_rules.yaml` | B1 rules and thresholds |
+| `rules/b1_rules_tuned.yaml` | B1 thresholds fitted on the tuning split |
+| `rca_eval/tune_rules.py` | Fits the B1 thresholds on the tuning split |
+| `rca_eval/methods/agent_method.py` | Connects the AI agent (`agent/`) to the method interface |
+| `rca_eval/methods/baro_baseline.py` | B3: BARO via the authors' `fse-baro` package |
+| `rca_eval/methods/llm_baseline.py` | B2: one LLM call per incident over a telemetry summary, no tools |
+| `rca_eval/evidence.py` | Evidence checking: precision / recall |
+| `rca_eval/metrics.py` | top-1, fault-type accuracy, latency; separately for each split |
+| `rca_eval/report.py` | CSV tables and PNG charts for the Results and Discuss Results slides |
+| `rca_eval/runner.py` | Runs the methods, compares with ground truth, writes results |
 
-## Что видит метод
+## What a method sees
 
-`Incident` содержит только `id`, `window` (окно из `Telemetry.get_window`, с случайным запасом, по нему не видно начало сбоя) и `telemetry` (объект `Telemetry`: логи и метрики, без ground truth). Split, ground truth и точные времена сбоя остаются у runner.
+`Incident` contains only `id`, `window` (from `Telemetry.get_window`, with a random margin, so it does not reveal the fault start) and `telemetry` (a `Telemetry` object: logs and metrics, no ground truth). Split, ground truth and exact fault times stay with the runner.
 
-## B1 (правила)
+## B1 (rules)
 
-Признаки на сервис (первые `reference_s` секунд окна считаются нормой, остальное проверяется на аномалию):
+Per-service features (the first `reference_s` seconds of the window are treated as normal, the rest is checked for anomalies):
 
-| Признак | Из каких метрик | Правило |
+| Feature | Source metrics | Rule |
 |---|---|---|
-| `up_zero_count` | сколько раз `up` = 0 | crash |
-| `scrape_gap_s` | пропуски скрейпа (`scrape_gaps`) | crash |
+| `up_zero_count` | number of times `up` = 0 | crash |
+| `scrape_gap_s` | scrape gaps (`scrape_gaps`) | crash |
 | `pool_util_max` | `db_pool_acquired_conns / db_pool_max_conns` | db_pool_exhaustion |
-| `pool_wait_rate_max` | скорость `db_pool_acquire_wait_seconds_total` | db_slow |
+| `pool_wait_rate_max` | rate of `db_pool_acquire_wait_seconds_total` | db_slow |
 | `cpu_max_percent` | `container_cpu_percent` | cpu_hog |
-| `memory_growth` | `container_memory_bytes` относительно нормы | memory_leak |
-| `error_ratio` | доля 5xx в `http_requests_total` | error_rate |
-| `p95_ratio` | p95 `http_request_duration_seconds` относительно нормы | high_latency |
+| `memory_growth` | `container_memory_bytes` relative to normal | memory_leak |
+| `error_ratio` | share of 5xx in `http_requests_total` | error_rate |
+| `p95_ratio` | p95 of `http_request_duration_seconds` relative to normal | high_latency |
 
-- На каждом сервисе правила проверяются сверху вниз, первое сработавшее даёт тип сбоя.
-- Если сработали несколько сервисов, виновник выбирается настройкой `culprit`: `downstream` берёт самый глубокий по графу вызовов, `strongest` самый сильный сигнал. На `strongest` B1 обвиняет жертв, это видно по флагу `blamed_victim`.
-- Если не сработало ничего, берётся самый близкий к порогу сигнал и ставится `details.fallback: true`.
-- В `details` пишутся сработавшие правила и все признаки, для разбора ошибок.
-- Пороги проверены на 7 мок-экспериментах Даулета, это заглушки. Настоящие подбираются только на 30 tuning-инцидентах.
+- Rules are checked top to bottom for each service; the first one that fires gives the fault type.
+- If several services fire, the culprit is chosen by the `culprit` setting: `downstream` takes the deepest one in the call graph, `strongest` takes the strongest signal. With `strongest`, B1 blames victims, which shows up in the `blamed_victim` flag.
+- If nothing fires, the signal closest to its threshold is taken and `details.fallback: true` is set.
+- `details` records the fired rules and all features, for error analysis.
+- Thresholds in `b1_rules.yaml` were checked on the 7 mock experiments and are placeholders. The tuned ones are in `b1_rules_tuned.yaml`, fitted only on the 30 tuning incidents; pass it with `--rules` (the config points to `b1_rules.yaml` by default).
 
 ## B3 (BARO)
 
-BARO (Pham et al., FSE 2024) вызывается через пакет авторов `fse-baro` (MIT). Из метрик собираются посекундные ряды `<сервис>_latency`, `_error`, `_cpu`, `_mem`. `bocpd` ищет момент начала аномалии, `robust_scorer` ранжирует ряды по отклонению от нормы (медиана / IQR), из рядов получается ранжирование сервисов. Тип сбоя BARO не определяет, поэтому `fault_type` пустой и в fault-type accuracy B3 не участвует.
+BARO (Pham et al., FSE 2024) is called through the authors' `fse-baro` package (MIT). Per-second series `<service>_latency`, `_error`, `_cpu`, `_mem` are built from the metrics. `bocpd` finds the anomaly onset, `robust_scorer` ranks the series by deviation from normal (median / IQR), and the series ranking gives the service ranking. BARO does not determine the fault type, so `fault_type` is empty and B3 does not take part in fault-type accuracy.
 
-Если `bocpd` не нашёл точку изменения, нормой считаются первые 15 секунд окна, в ответе `details.fallback: true`. На 7 мок-экспериментах так было в 6 из 7, ряды там короткие (около 60 секунд).
+If `bocpd` finds no change point, the first 15 seconds of the window are treated as normal and the answer has `details.fallback: true`. On the 7 mock experiments this happened in 5 of 7 cases; the series there are short (about 60 seconds).
 
-## B2 (LLM без инструментов)
+## B2 (LLM without tools)
 
-Один вызов модели на инцидент. Модель получает текстовую сводку окна: признаки метрик по каждому сервису (те же, что у B1), число строк логов по сервисам и уровням и до 5 строк warn/error на сервис с их `record_id`. Сама запрашивать телеметрию она не может, в этом отличие от агента. Ответ приходит в формате контракта 1 (JSON по схеме), с доказательствами и `next_check`. Стоимость считается из токенов и цен в конфиге.
+One model call per incident. The model receives a text summary of the window: per-service metric features (the same as B1), log line counts by service and level, and up to 5 warn/error lines per service with their `record_id`. Unlike the agent, it cannot query telemetry itself. The answer follows the answer contract (JSON schema), with evidence and `next_check`. Cost is computed from tokens and the prices in the config.
 
-- Включается в `config.yaml`: у метода `llm` поставить `enabled: true`. По умолчанию выключен, потому что каждый прогон стоит денег.
-- Провайдер и модель задаются там же. По умолчанию `openai` с `gpt-5.4-mini` и `effort: low`, как у агента Фазила (ключ в переменной `OPENAI_API_KEY`), чтобы сравнение было честным. Есть ещё `anthropic` (Claude, `pip install anthropic`, `ANTHROPIC_API_KEY`) и `mock` (без сети, для проверки).
-- `fallbacks: true` (только для `anthropic`): если модель отклонит запрос, API повторит его на запасной модели.
-- Тест с настоящим вызовом запускается только вручную: `RCA_LLM_LIVE=1 python -m pytest tests/test_llm_baseline.py`.
+- Enabled in `config.yaml`: set `enabled: true` for the `llm` method. Disabled by default because every run costs money.
+- Provider and model are set there too. The default is `openai` with `gpt-5.4-mini` and `effort: low`, the same as the agent (key in `OPENAI_API_KEY`), to keep the comparison fair. Also available: `anthropic` (Claude, `pip install anthropic`, `ANTHROPIC_API_KEY`) and `mock` (offline, for checks).
+- `fallbacks: true` (`anthropic` only): if the model refuses a request, the API retries it on a fallback model.
+- The test with a real call is run manually only and uses Anthropic (needs `pip install anthropic` and `ANTHROPIC_API_KEY`): `RCA_LLM_LIVE=1 python -m pytest tests/test_llm_baseline.py`.
 
-## Контракт ответа (версия 1.0, с правками Фазила от 09.12)
+## Answer contract (version 1.0, revised on 2026-12-09)
 
-Один JSON на инцидент. Так отвечают и бейзлайны, и агент Фазила.
+One JSON per incident. Both the baselines and the agent answer this way.
 
-| Поле | Обязательно | Что это |
+| Field | Required | Description |
 |---|---|---|
-| `schema_version` | да | `"1.0"` |
-| `incident_id` | да | `EXP-xxx` |
-| `status` | да | `ok`, `parse_error`, `timeout`, `budget_exceeded`. Всё, кроме `ok`, — сломанный ответ: он сохраняется в результатах и считается промахом, а его время и стоимость учитываются |
-| `root_cause_service` | да при `ok` | один из 4 сервисов |
-| `service_ranking` | да при `ok` | все 4 сервиса, первый = `root_cause_service`. Так top-1 и top-3 считаются одинаково для всех методов |
-| `fault_type` | нет | один из 7 типов; B3 его не даёт |
-| `evidence` | нет | список цитат, см. ниже |
-| `usage` | да | `input_tokens`, `output_tokens`, `cost_usd`, `latency_s`, `tool_calls`, `model`. Если метод не заполнил `latency_s`, runner ставит своё измерение |
-| `confidence` | нет | от 0 до 1 |
-| `affected_services` | нет | сервисы-жертвы, пригодится для каскадов |
-| `next_check` | нет | текст, в метриках не участвует |
+| `schema_version` | yes | `"1.0"` |
+| `incident_id` | yes | `EXP-xxx` |
+| `status` | yes | `ok`, `parse_error`, `timeout`, `budget_exceeded`. Anything other than `ok` is a broken answer: it is saved in the results and counts as a miss, and its time and cost are included |
+| `root_cause_service` | yes if `ok` | one of the 4 services |
+| `service_ranking` | yes if `ok` | all 4 services, the first = `root_cause_service`. This makes top-1 and top-3 comparable across methods |
+| `fault_type` | no | one of the 7 types; B3 does not provide it |
+| `evidence` | no | list of quotes, see below |
+| `usage` | yes | `input_tokens`, `output_tokens`, `cost_usd`, `latency_s`, `tool_calls`, `model`. If a method does not fill `latency_s`, the runner uses its own measurement |
+| `confidence` | no | from 0 to 1 |
+| `affected_services` | no | victim services, useful for cascades |
+| `next_check` | no | free text, not used in metrics |
 
-Ответ агента из JSON читается через `MethodResponse.from_dict(...)`, лишние поля игнорируются.
+The agent's JSON answer is read with `MethodResponse.from_dict(...)`; extra fields are ignored.
 
-## Доказательства (evidence)
+## Evidence
 
-Ответ метода может цитировать:
-- строку лога: `source: log`, `record_id` (вида `EXP-001:orders:123`), `service`, `timestamp`, `quote`. `quote` должен быть точной подстрокой записи (её `msg` или значения одного из полей), с учётом регистра;
-- метрику: `source: metric`, `record_id: null`, `service`, `metric`, `labels` (если есть), `window: {"from", "to"}`, по желанию `value`. Цитата верна, если у серии есть точки в этом окне и окно пересекается со сбоем. Если указан `value`, хотя бы одна точка должна совпасть с ним с точностью 5 %. Вместо `window` можно дать один `timestamp`.
+An answer may quote:
+- a log line: `source: log`, `record_id` (such as `EXP-001:orders:123`), `service`, `timestamp`, `quote`. `quote` must be an exact, case-sensitive substring of the record (its `msg` or a value of one of its fields);
+- a metric: `source: metric`, `record_id: null`, `service`, `metric`, `labels` (if any), `window: {"from", "to"}`, optionally `value`. The quote is valid if the series has points in this window and the window overlaps the fault. If `value` is given, at least one point must match it within 5 %. A single `timestamp` may be given instead of `window`.
 
-Цитата лога верна, если запись есть, она от указанного сервиса, лежит в окне сбоя (`fault_start` .. `fault_end` + 30 секунд, настройка `evidence.grace_s`), и `quote` точно встречается в записи. Проверка идёт через `check_quote` и `check_metric_evidence` Даулета.
+A log quote is valid if the record exists, belongs to the stated service, lies within the fault window (`fault_start` .. `fault_end` + 30 seconds, setting `evidence.grace_s`), and contains `quote` exactly. Checks use `check_quote` and `check_metric_evidence` from `rca_telemetry`.
 
-- Precision = верные цитаты / все цитаты, считается по всем цитатам метода.
-- Recall считается, только если в ground truth есть `evidence_records` (эталонные строки логов, их размечает Салих). Эталонных строк сотни на эксперимент, а метод цитирует до 5, поэтому основной recall = доля инцидентов, где хотя бы одна верная цитата попала в эталонный набор. Классический вариант (попавшие строки / все эталонные) тоже есть в таблице, колонка `evidence_recall_records`.
-- Метод, который ничего не цитирует, получает в recall прочерк, а не 0.
-- Из бейзлайнов доказательства цитирует только B2, у B0, B1 и B3 в таблице прочерки.
+- Precision = valid quotes / all quotes, over all quotes of a method.
+- Recall is computed only if the ground truth has reference evidence: `evidence_records` (log lines, labelled by the experiment runner) or `metric_evidence` (metric samples, for cpu_hog / memory_leak). There are hundreds of reference lines per experiment and a method quotes up to 5, so the main recall is the share of incidents where at least one valid quote hits the reference set. The classic variant (hit references / all references) is also in the table, column `evidence_recall_records`.
+- A method that quotes nothing gets a dash in recall, not 0.
+- Among the baselines only B2 quotes evidence; B0, B1 and B3 show dashes.
 
-## Результаты прогона
+## Run results
 
-- `responses.jsonl`: ответ метода по контракту 1 + ground truth + флаги `top1_correct`, `fault_type_correct`, `blamed_victim`.
-- `metrics.json`: метрики по методу и сплиту, с пометкой `data_mode`. Цифры на моках только для проверки кода, на слайды не идут.
-- `config.yaml`: копия конфига прогона.
+- `responses.jsonl`: each method's answer per contract 1 + ground truth + flags `top1_correct`, `fault_type_correct`, `blamed_victim`.
+- `metrics.json`: metrics by method and split, tagged with `data_mode`. Mock numbers only verify the code and do not go on slides.
+- `config.yaml`: copy of the run config.
 
-## Таблицы и графики для слайдов
+## Tables and charts for slides
 
-После каждого прогона в `results/<прогон>/report/` появляются:
+After each run, `results/<run>/report/` contains:
 
-| Файл | Что показывает |
+| File | Contents |
 |---|---|
-| `table_overall.csv` | Метод × сплит: top-1, top-3, точность типа сбоя, доля «обвинил жертву», evidence precision / recall, время (p50, p95), стоимость, токены |
-| `table_by_fault_type.csv` | Метод × тип сбоя: top-1, top-3, точность типа сбоя |
-| `top1_top3.png` | Top-1 (сплошные) и top-3 (штриховка) по методам, отдельно по сплитам; главная цифра — каскады |
-| `accuracy_by_fault_type.png` | Тепловые карты: верный сервис и верный тип сбоя по каждому типу |
-| `evidence.png` | Precision и recall доказательств по методам |
-| `cost_latency.png` | Время и стоимость одного диагноза (два отдельных графика, без второй оси) |
+| `table_overall.csv` | Method × split: top-1, top-3, fault-type accuracy, blamed-victim rate, evidence precision / recall, latency (p50, p95), cost, tokens |
+| `table_by_fault_type.csv` | Method × fault type: top-1, top-3, fault-type accuracy |
+| `top1_top3.png` | Top-1 (solid) and top-3 (hatched) by method, separately by split |
+| `accuracy_by_fault_type.png` | Heatmaps: correct service and correct fault type for each type |
+| `evidence.png` | Evidence precision and recall by method |
+| `cost_latency.png` | Time and cost of one diagnosis (two separate charts, no secondary axis) |
 
-У каждого метода свой постоянный цвет: агент синий, B2 жёлтый, B1 оранжевый, B3 бирюзовый, B0 розовый. На мок-данных на каждом графике красная пометка «МОК-ДАННЫЕ», такие цифры на слайды не идут. На реальных данных (`data.mode: real`) пометки нет.
+Each method has a fixed colour: agent blue, B2 yellow, B1 orange, B3 teal, B0 pink. On mock data every chart carries a red «МОК-ДАННЫЕ» (mock data) label. Such numbers do not go on slides. Real data (`data.mode: real`) has no label.
 
-Стоимость берётся из поля `usage` ответа (токены и `cost_usd`), у бейзлайнов без LLM она 0. Время (`latency_ms`) меряет runner.
+Cost is taken from the `usage` field of the answer (tokens and `cost_usd`) and is 0 for non-LLM baselines. Time (`latency_ms`) is measured by the runner.
 
-## Решения, которые стоит подтвердить с командой
+## Decisions to confirm with the team
 
-- Runner сам меряет время каждого метода (`latency_ms`) и подставляет его в `usage.latency_s`, если метод его не заполнил.
-- Если метод упал с исключением (не вернул ответ), в результатах у него `status: exception`. Это наше служебное значение, в контракте его нет.
-- Поле `details` в ответе для отладочной информации метода. В метриках не участвует.
-- В `metrics.json` есть `n_failed` и `failed_by_status`: сколько ответов сломано и почему.
-- Recall доказательств считается только по инцидентам с размеченными эталонными строками. У cpu_hog и memory_leak их может не быть, такие инциденты в recall не входят и промахом не считаются.
-- Fault-type accuracy считается только по ответам, где `fault_type` не пустой (B3 его не даёт).
+- The runner measures each method's time (`latency_ms`) and puts it into `usage.latency_s` if the method did not fill it.
+- If a method raises an exception instead of returning an answer, the results show `status: exception`. This is an internal value and is not part of the contract.
+- The `details` field holds a method's debug information and is not used in metrics.
+- `metrics.json` includes `n_failed` and `failed_by_status`: how many answers are broken and why.
+- Evidence recall is computed only over incidents with reference evidence (log lines or metric samples); incidents without any are excluded and do not count as misses.
+- Fault-type accuracy is computed only over answers with a non-empty `fault_type` (B3 does not provide one).

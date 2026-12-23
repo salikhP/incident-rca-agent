@@ -1,14 +1,14 @@
-# Сбор на трёх стендах
+# Data collection on three testbeds
 
-Основной набор: те же 170 ID и параметры сбоев, фазы **30/60/15 с**, 20 RPS.
-Пауза между экспериментами — 1 с. До сбоя сохраняется минимум 20 с нормальных
-данных для методов; стандартные случайные поля окна — 20–28 с до и 5–12 с после.
-Строить Parquet нужно после окончания всех работников.
+Main set: the same 170 IDs and fault parameters, phases **30/60/15 s**, 20 RPS.
+Pause between experiments: 1 s. At least 20 s of normal data is kept before the
+fault for the methods; the standard random window margins are 20–28 s before and
+5–12 s after. Build Parquet only after all workers have finished.
 
-## Подготовка
+## Setup
 
-Команды выполняются из корня репозитория. Python 3.10+ рекомендован; Python 3.9
-поддерживается текущим набором зависимостей. Нужен Docker/OrbStack.
+Run the commands from the repository root. Python 3.10+ is recommended; Python 3.9
+is supported by the current dependencies. Docker/OrbStack is required.
 
 ```sh
 python3 -m venv .venv
@@ -16,12 +16,12 @@ python3 -m venv .venv
 sh experiments/tools/build.sh
 ```
 
-Каждый worker получает отдельные PostgreSQL, сеть, имена контейнеров, четыре
-локальных порта, runner и collector. Датасет общий, но ID распределены без
-пересечений: 57/57/56. Никакого объединения файлов одного ID между работниками.
-Образы сервисов общие, данные БД и writable mounts — отдельные.
+Each worker gets its own PostgreSQL, network, container names, four local ports,
+runner and collector. The dataset is shared, but IDs are split without overlap:
+57/57/56. Files of one ID are never merged across workers. Service images are
+shared; database data and writable mounts are separate.
 
-## Подготовить финальный запуск (эксперименты ещё не начинаются)
+## Prepare the final run (no experiments start yet)
 
 ```sh
 .venv/bin/python experiments/tools/multistand.py prepare \
@@ -31,41 +31,40 @@ sh experiments/tools/build.sh
   --workspace experiments/workspaces/final
 ```
 
-`prepare` требует новый workspace и пустой каталог датасета. Сохраняются точные
-сценарии, ID, настройки, хеши исходников и распределение. Диапазоны портов:
-18080–18083, 18090–18093, 18100–18103. Можно выбрать другой `--base-port`.
-Порты привязаны к 127.0.0.1. Остальные Docker-проекты не изменяются.
+`prepare` requires a new workspace and an empty dataset directory. It saves the exact
+scenarios, IDs, settings, source hashes and distribution. Port ranges:
+18080–18083, 18090–18093, 18100–18103. Another `--base-port` can be chosen.
+Ports are bound to 127.0.0.1. Other Docker projects are not modified.
 
-## Запустить после решения собирать финальные данные
+## Run once it is decided to collect the final data
 
 ```sh
 .venv/bin/python experiments/tools/multistand.py run \
   --workspace experiments/workspaces/final
-# После прерывания, в том же workspace:
+# After an interruption, in the same workspace:
 .venv/bin/python experiments/tools/multistand.py run \
   --workspace experiments/workspaces/final --resume
 ```
 
-Логи процессов: `experiments/workspaces/final/worker-N/runner.log`.
-Результаты: `telemetry/data_real/raw` и `telemetry/data_real/private`.
-Защита блокировками запрещает одновременно запустить два runner на тех же
-стендах или в том же каталоге датасета. Ctrl+C передаётся всем работникам:
-runner снимает активный сбой и останавливает collector.
+Process logs: `experiments/workspaces/final/worker-N/runner.log`.
+Results: `telemetry/data_real/raw` and `telemetry/data_real/private`.
+Locks prevent two runners from running at the same time on the same testbeds or in
+the same dataset directory. Ctrl+C is forwarded to all workers: each runner clears
+the active fault and stops its collector.
 
-`--resume` сверяет сценарий и успешный отчёт; одного ground truth недостаточно.
-Collector должен подтвердить запуск, оставаться живым и завершиться с кодом 0.
-Отсутствующая телеметрия, ошибки схемы, потерянная нагрузка, нездоровый warmup,
-неподтверждённый каскад или неоконченное восстановление отвергают эксперимент.
-Приватный `service_phases` показывает фактически наблюдавшуюся деградацию;
-`affected_services` в real-режиме содержит наблюдавшиеся последствия, а не весь
-список потенциальных жертв по графу. Каскад требует общего request ID в вызовах
-orders → root и gateway → orders плюс деградации обоих вызывающих сервисов.
+`--resume` checks the scenario and a successful report; ground truth alone is not enough.
+The collector must confirm startup, stay alive and exit with code 0. Missing telemetry,
+schema errors, lost load, an unhealthy warmup, an unconfirmed cascade or unfinished
+recovery reject the experiment. The private `service_phases` shows the degradation
+actually observed; in real mode `affected_services` contains the observed effects, not
+the full list of potential victims from the graph. A cascade requires a shared request ID
+across the orders → root and gateway → orders calls, plus degradation of both callers.
 
-CPU/memory подтверждаются samples `container_cpu_percent` / `container_memory_bytes`
-в `metric_evidence`, отдельно от `evidence_records` логов. Дополнительное поле
-поддерживается конвертером, GroundTruthStore и evaluation. Ответы остаются приватными.
+CPU/memory faults are confirmed by `container_cpu_percent` / `container_memory_bytes`
+samples in `metric_evidence`, separately from the log `evidence_records`. The extra field
+is supported by the converter, GroundTruthStore and evaluation. Answers stay private.
 
-## Проверить полноту и собрать БД
+## Check completeness and build the database
 
 ```sh
 .venv/bin/python experiments/tools/multistand.py verify \
@@ -79,16 +78,16 @@ cd ..
   --workspace experiments/workspaces/final
 ```
 
-`verify` проверяет ровно ожидаемые ID, финализированные collector reports, все
-четыре сервиса, отсутствие чужих/дублированных логов, согласованность числа строк
-с отчётом и существование эталонных log/metric evidence. `quality` автоматически
-повторяет приёмку, если в датасете есть `private/manifest.json`.
+`verify` checks exactly the expected IDs, finalised collector reports, all four
+services, absence of foreign or duplicated logs, row counts matching the report, and
+the existence of the reference log/metric evidence. `quality` automatically repeats
+the acceptance checks if the dataset has `private/manifest.json`.
 
-## Пилот и границы проверки
+## Pilot and limits of the check
 
-`scenarios/isolation.yaml`: одинаковые контрольные запросы с ничтожной задержкой
-на gateway и два CPU-hog сценария. Сначала прогон с `run --serial`, затем те же
-ID на тех же стендах параллельно, но в другом каталоге данных. Сравнение:
+`scenarios/isolation.yaml`: identical control requests with a negligible delay on the
+gateway and two CPU-hog scenarios. First run with `run --serial`, then the same IDs on
+the same testbeds in parallel, in a different data directory. Comparison:
 
 ```sh
 .venv/bin/python experiments/tools/compare_isolation.py \
@@ -96,13 +95,13 @@ ID на тех же стендах параллельно, но в другом 
   --out telemetry/data_pilot/isolation_report.json
 ```
 
-Критерий: parallel p95 ≤ max(serial p95 × 1.5, serial p95 + 20 мс), увеличение
-ошибок ≤ 1 п.п., без dropped requests; request ID разных стендов не пересекаются.
-Это измеренная граница влияния на этой машине при этой фоновой нагрузке,
-а не гарантия физической изоляции CPU/памяти. Крупная новая фоновая нагрузка
-требует повторной проверки. Для сбора следует не запускать сборки/индексацию
-и не усыплять ноутбук. Пилот не изменяет параметры 40 held-out каскадов.
+Criterion: parallel p95 ≤ max(serial p95 × 1.5, serial p95 + 20 ms), error increase
+≤ 1 pp, no dropped requests; request IDs of different testbeds do not overlap.
+This is a measured bound on interference on this machine under this background load,
+not a guarantee of physical CPU/memory isolation. Significant new background load
+requires re-checking. During collection, do not run builds or indexing and do not let
+the laptop sleep. The pilot does not change the parameters of the 40 held-out cascades.
 
-`scenarios/pilot.yaml`: отдельные PILOT-ID, все семь типов сбоев и семь каскадов;
-фазы 30/30/15, memory leak — 30/60/15. Эти данные нельзя смешивать с финальным
-набором EXP-001…EXP-170.
+`scenarios/pilot.yaml`: separate PILOT IDs, all seven fault types and seven cascades;
+phases 30/30/15, memory leak 30/60/15. This data must not be mixed with the final
+set EXP-001…EXP-170.

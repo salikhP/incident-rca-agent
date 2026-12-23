@@ -1,6 +1,6 @@
 # RCA Bench testbed
 
-Four Go services and postgres for fault-injection experiments. Contracts: "RCA Bench — контракты между компонентами v0".
+Four Go services and postgres for fault-injection experiments. Contracts: "RCA Bench — component contracts v0".
 
 For isolated parallel stands use `../experiments/MULTISTAND.md`. Compose accepts
 `CONTAINER_PREFIX`, `NETWORK_NAME`, `POSTGRES_CONTAINER`, and the four
@@ -19,7 +19,7 @@ Ports bind to localhost; defaults preserve the original single-stand names.
 
 ```sh
 docker compose up -d --build
-./scripts/smoke.sh        # pilot checklist, needs curl, jq, docker
+./scripts/smoke.sh        # pilot checklist, needs Linux, bash 4+, curl, jq, docker
 docker compose down -v    # drop the stack and the seeded data
 ```
 
@@ -40,5 +40,5 @@ If a container named `postgres` already exists on the host, set another name for
 - Request handling is not cancelled when the caller gives up, so a slow callee logs its full latency and finishes its write.
 - Reservations and charges are idempotent by `X-Request-ID`: a retry returns the stored response.
 - Not found, out of stock and declined payments roll back their transaction but log the query as `ok`.
-- gateway maps a 5xx answer from orders to 502 `upstream_error`; 503/504 come only from its own transport failures (the products route).
+- gateway maps a 5xx answer from a dependency to 502 `upstream_error` and keeps 4xx; 504 (timeout) and 503 (connection refused) come only from its own transport failures, on any route (or from a fault injected into gateway itself).
 - Order ids keep growing across resets.

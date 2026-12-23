@@ -1,0 +1,311 @@
+{
+  "schema_version": "1.0",
+  "incident_id": "EXP-155",
+  "status": "ok",
+  "root_cause_service": "inventory",
+  "service_ranking": [
+    "inventory",
+    "orders",
+    "gateway",
+    "payments"
+  ],
+  "fault_type": "error_rate",
+  "evidence": [
+    {
+      "source": "log",
+      "record_id": "EXP-155:inventory:1569",
+      "service": "inventory",
+      "timestamp": "2026-12-09T21:14:12.793Z",
+      "quote": "internal"
+    },
+    {
+      "source": "log",
+      "record_id": "EXP-155:inventory:1570",
+      "service": "inventory",
+      "timestamp": "2026-12-09T21:14:12.893Z",
+      "quote": "POST /reservations 500"
+    },
+    {
+      "source": "log",
+      "record_id": "EXP-155:orders:1239",
+      "service": "orders",
+      "timestamp": "2026-12-09T21:14:12.893Z",
+      "quote": "POST inventory /reservations http_error"
+    },
+    {
+      "source": "log",
+      "record_id": "EXP-155:gateway:1204",
+      "service": "gateway",
+      "timestamp": "2026-12-09T21:14:12.895Z",
+      "quote": "GET inventory /products/{product_id} http_error"
+    }
+  ],
+  "confidence": 0.99,
+  "affected_services": [
+    "orders",
+    "gateway"
+  ],
+  "next_check": "Check inventory error handling around 2026-12-09T21:14:12.793Z, especially the code path that emits internal 500s without any DB slowdown or pool exhaustion.",
+  "usage": {
+    "input_tokens": 104942,
+    "output_tokens": 6210,
+    "cost_usd": 0.06276,
+    "latency_s": 26.309,
+    "tool_calls": 27,
+    "model": "gpt-5.4-mini-2026-03-17"
+  },
+  "details": {
+    "architecture": "multi",
+    "provider": "openai",
+    "messages": [
+      {
+        "kind": "report",
+        "from": "gateway",
+        "to": "coordinator",
+        "content": {
+          "service": "gateway",
+          "state": "victim",
+          "confidence": 0.95,
+          "first_anomaly_s": 26.9,
+          "blames": [
+            "inventory",
+            "orders"
+          ],
+          "summary": "Gateway started failing at 21:14:12.794Z. In the baseline it was quiet, but in the rest it had 578 errors and 328 warnings while p95 HTTP latency stayed low (0.019s -> 0.236s) and CPU stayed low (1.43% avg -> 2.69% max). The errors are upstream-related, mainly inventory (502 upstream-call failures) with some orders failures (115), so the gateway itself does not look broken.",
+          "evidence": [
+            {
+              "source": "log",
+              "record_id": "EXP-155:gateway:1204",
+              "service": "gateway",
+              "timestamp": "2026-12-09T21:14:12.895Z",
+              "quote": "GET inventory /products/{product_id} http_error"
+            },
+            {
+              "source": "log",
+              "record_id": "EXP-155:gateway:1210",
+              "service": "gateway",
+              "timestamp": "2026-12-09T21:14:12.997Z",
+              "quote": "POST orders /orders http_error"
+            },
+            {
+              "source": "log",
+              "record_id": "EXP-155:gateway:1211",
+              "service": "gateway",
+              "timestamp": "2026-12-09T21:14:12.997Z",
+              "quote": "POST /api/orders 502"
+            }
+          ]
+        }
+      },
+      {
+        "kind": "report",
+        "from": "orders",
+        "to": "coordinator",
+        "content": {
+          "service": "orders",
+          "state": "victim",
+          "confidence": 0.98,
+          "first_anomaly_s": 27,
+          "blames": [
+            "inventory"
+          ],
+          "summary": "Orders turned unhealthy at 2026-12-09T21:14:12.893Z: baseline had 611 info logs and no warnings/errors, then the rest had 203 warns and 230 errors. The dominant symptom was 318 failed upstream calls to inventory (POST /reservations http_error, 500) causing 115 /orders 502s to gateway; our own DB stayed flat (db_query p95 4.8 ms baseline -> 4.8 ms rest) and upstream latency stayed normal (~7.5 ms -> 9.4 ms).",
+          "evidence": [
+            {
+              "source": "log",
+              "record_id": "EXP-155:orders:1239",
+              "service": "orders",
+              "timestamp": "2026-12-09T21:14:12.893Z",
+              "quote": "POST inventory /reservations http_error"
+            },
+            {
+              "source": "log",
+              "record_id": "EXP-155:orders:1250",
+              "service": "orders",
+              "timestamp": "2026-12-09T21:14:12.997Z",
+              "quote": "POST /orders 502"
+            }
+          ]
+        }
+      },
+      {
+        "kind": "report",
+        "from": "inventory",
+        "to": "coordinator",
+        "content": {
+          "service": "inventory",
+          "state": "own_fault",
+          "fault_type": "error_rate",
+          "confidence": 0.99,
+          "first_anomaly_s": 26.9,
+          "summary": "Inventory started returning internal 500s at 2026-12-09T21:14:12.793Z, with 820 error responses after the first 15 s versus 0 during baseline. The failure is inside inventory itself: http_request p95 stayed ~4.8-5.8 ms and db_query p95 stayed ~4.7-4.8 ms, so this is not a latency, DB, or pool problem. CPU, memory, and up stayed stable, with no scrape gaps or crashes observed.",
+          "evidence": [
+            {
+              "source": "log",
+              "record_id": "EXP-155:inventory:1569",
+              "service": "inventory",
+              "timestamp": "2026-12-09T21:14:12.793Z",
+              "quote": "internal"
+            },
+            {
+              "source": "metric",
+              "service": "inventory",
+              "metric": "http_requests_total",
+              "timestamp": "2026-12-09T21:14:16.717Z",
+              "value": 23.4667
+            },
+            {
+              "source": "metric",
+              "service": "inventory",
+              "metric": "db_queries_total",
+              "timestamp": "2026-12-09T21:14:16.717Z"
+            }
+          ]
+        }
+      },
+      {
+        "kind": "report",
+        "from": "payments",
+        "to": "coordinator",
+        "content": {
+          "service": "payments",
+          "state": "healthy",
+          "confidence": 0.94,
+          "summary": "Payments stayed normal throughout the anomaly window: no warn/error logs, no 5xx patterns, and up remained 1. HTTP p95 stayed ~4.8 ms in baseline and peaked at 9.1 ms afterward, while DB query p95 stayed flat at ~4.7-4.8 ms. CPU stayed low around 1.0-1.6%, and memory only fluctuated between ~16.3 MB and 18.5 MB without a sustained rise.",
+          "evidence": [
+            {
+              "source": "metric",
+              "service": "payments",
+              "metric": "up",
+              "timestamp": "2026-12-09T21:13:46.717Z",
+              "value": 1
+            },
+            {
+              "source": "metric",
+              "service": "payments",
+              "metric": "process_resident_memory_bytes",
+              "timestamp": "2026-12-09T21:14:50.717Z",
+              "value": 18534400
+            },
+            {
+              "source": "metric",
+              "service": "payments",
+              "metric": "container_cpu_percent",
+              "timestamp": "2026-12-09T21:13:46.045Z",
+              "value": 1.66
+            },
+            {
+              "source": "metric",
+              "service": "payments",
+              "metric": "process_resident_memory_bytes",
+              "timestamp": "2026-12-09T21:14:14.717Z",
+              "value": 16416768
+            }
+          ]
+        }
+      },
+      {
+        "kind": "complaint",
+        "from": "gateway",
+        "to": "inventory",
+        "content": "Gateway started failing at 21:14:12.794Z. In the baseline it was quiet, but in the rest it had 578 errors and 328 warnings while p95 HTTP latency stayed low (0.019s -> 0.236s) and CPU stayed low (1.43% avg -> 2.69% max). The errors are upstream-related, mainly inventory (502 upstream-call failures) with some orders failures (115), so the gateway itself does not look broken."
+      },
+      {
+        "kind": "complaint",
+        "from": "gateway",
+        "to": "orders",
+        "content": "Gateway started failing at 21:14:12.794Z. In the baseline it was quiet, but in the rest it had 578 errors and 328 warnings while p95 HTTP latency stayed low (0.019s -> 0.236s) and CPU stayed low (1.43% avg -> 2.69% max). The errors are upstream-related, mainly inventory (502 upstream-call failures) with some orders failures (115), so the gateway itself does not look broken."
+      },
+      {
+        "kind": "complaint",
+        "from": "orders",
+        "to": "inventory",
+        "content": "Orders turned unhealthy at 2026-12-09T21:14:12.893Z: baseline had 611 info logs and no warnings/errors, then the rest had 203 warns and 230 errors. The dominant symptom was 318 failed upstream calls to inventory (POST /reservations http_error, 500) causing 115 /orders 502s to gateway; our own DB stayed flat (db_query p95 4.8 ms baseline -> 4.8 ms rest) and upstream latency stayed normal (~7.5 ms -> 9.4 ms)."
+      },
+      {
+        "kind": "reply",
+        "from": "inventory",
+        "to": "gateway, orders",
+        "content": {
+          "service": "inventory",
+          "own_fault": true,
+          "fault_type": "error_rate",
+          "explanation": "The gateway and orders reports are consistent with inventory being the source: our service began returning internal 500s at 2026-12-09T21:14:12.793Z, with 820 error responses after the first 15 s and no corresponding DB slowdown or pool exhaustion. Inventory's own p95 HTTP latency stayed ~5 ms and db_query p95 stayed ~4.7-4.8 ms, while CPU, memory, and up remained stable. So the downstream failures they observed are symptoms of inventory's internal errors, not a problem in gateway or orders.",
+          "evidence": [
+            {
+              "source": "log",
+              "record_id": "EXP-155:inventory:1569",
+              "service": "inventory",
+              "timestamp": "2026-12-09T21:14:12.793Z",
+              "quote": "internal"
+            },
+            {
+              "source": "log",
+              "record_id": "EXP-155:inventory:1570",
+              "service": "inventory",
+              "timestamp": "2026-12-09T21:14:12.893Z",
+              "quote": "POST /reservations 500"
+            },
+            {
+              "source": "metric",
+              "service": "inventory",
+              "metric": "http_requests_total",
+              "timestamp": "2026-12-09T21:14:16.717Z",
+              "value": 23.4667
+            },
+            {
+              "source": "metric",
+              "service": "inventory",
+              "metric": "db_queries_total",
+              "timestamp": "2026-12-09T21:14:16.717Z"
+            }
+          ]
+        }
+      },
+      {
+        "kind": "reply",
+        "from": "orders",
+        "to": "gateway",
+        "content": {
+          "service": "orders",
+          "own_fault": false,
+          "explanation": "I agree with your conclusion that gateway is not the root cause. In orders, the fault starts at 2026-12-09T21:14:12.893Z: I see 318 failed upstream calls to inventory (POST /reservations http_error, 500) and 115 /orders 502 responses to gateway, while orders’ own db_query p95 stays flat at 4.8 ms and upstream latency stays normal (7.5 ms -> 9.4 ms). That pattern fits a downstream inventory issue, not a gateway or orders internal fault.",
+          "evidence": [
+            {
+              "source": "log",
+              "record_id": "EXP-155:orders:1239",
+              "service": "orders",
+              "timestamp": "2026-12-09T21:14:12.893Z",
+              "quote": "POST inventory /reservations http_error"
+            },
+            {
+              "source": "log",
+              "record_id": "EXP-155:orders:1250",
+              "service": "orders",
+              "timestamp": "2026-12-09T21:14:12.997Z",
+              "quote": "POST /orders 502"
+            }
+          ]
+        }
+      }
+    ],
+    "evidence_dropped": [],
+    "evidence_notes": [],
+    "cost_by_agent": {
+      "inventory": 0.016524,
+      "orders": 0.019213,
+      "payments": 0.007915,
+      "gateway": 0.014248,
+      "coordinator": 0.004861
+    },
+    "turns": 25,
+    "tokens": {
+      "input_uncached": 39918,
+      "cache_write": 0,
+      "cache_read": 65024,
+      "output": 6210,
+      "reasoning": 1467
+    },
+    "reasoning": "Inventory is the deepest broken service and the direct source of the cascade. It began returning internal 500s while its own HTTP and DB latencies stayed normal, which rules out db_slow, db_pool_exhaustion, high_latency, and crash. Orders and gateway only show upstream failures propagated from inventory, and payments remained healthy."
+  }
+}

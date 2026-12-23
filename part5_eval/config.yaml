@@ -6,7 +6,7 @@ data:
   mock:
     data_dir: data        # inside telemetry/: Daulet's mock (7 experiments)
   real:
-    data_dir: data_real   # inside telemetry/: collector output from the testbed, when ready
+    data_dir: data_real   # inside telemetry/: collector output from the testbed
 
 methods:
   - name: random

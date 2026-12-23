@@ -146,4 +146,4 @@ def test_quality_report_builds(data):
     spec = importlib.util.spec_from_file_location("quality_report", ROOT + "/tools/quality_report.py")
     mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
     text, ok = mod.build(data, 0)
-    assert ok and "## 7. Видимость" in text and "EXP-003" in text
+    assert ok and "## 7. Fault visibility" in text and "EXP-003" in text
